@@ -23,9 +23,12 @@ export default async function middleware(request: NextRequest) {
       setAll: (list) => list.forEach(({ name, value, options }) => response.cookies.set(name, value, options)),
     },
   });
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // If Supabase is unreachable (e.g. the project is paused), treat the visitor as signed out after 3 s
+  // instead of making every page wait for the network timeout.
+  const user = await Promise.race([
+    supabase.auth.getUser().then((r) => r.data.user).catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+  ]);
 
   const [, maybeLocale, ...rest] = request.nextUrl.pathname.split("/");
   const locale = (routing.locales as readonly string[]).includes(maybeLocale) ? maybeLocale : routing.defaultLocale;

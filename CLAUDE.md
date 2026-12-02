@@ -40,6 +40,11 @@ Supabase (Auth + Postgres + Storage), Stripe (chưa bật khoá), Vercel.
 - Thanh toán: thẻ (Stripe, tự gia hạn) hoặc chuyển khoản (admin bấm 入金を確認). Huỷ: dùng tới hết kỳ.
 - Đồng ý điều khoản lúc đăng ký; ký hợp đồng (có số `GL-C-YYYY-NNNNN`) lúc thanh toán.
 
+## Supabase bị tạm dừng
+Gói miễn phí tự tạm dừng sau ~1 tuần không hoạt động (tên miền `hsznlblvqodptyugoaok.supabase.co` không còn
+phân giải được, đăng nhập/thư viện hỏng). Chủ web vào supabase.com → project → **Restore project**.
+Phòng ngừa: Vercel Cron gọi `/api/keepalive` mỗi ngày (`vercel.json`). Khi bán thật nên lên Supabase Pro.
+
 ## Thay đổi cơ sở dữ liệu
 - Tạo file mới `supabase/migrations/00NN_ten.sql`, viết **chạy lại nhiều lần không lỗi** (`if not exists`,
   `on conflict`), thêm vào danh sách trong `docs/SUPABASE_SETUP.md`.
