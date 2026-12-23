@@ -3,8 +3,8 @@
 Mọi thay đổi bên dưới đều làm **trên trình duyệt**, không cần sửa code. Bạn cần đăng nhập bằng tài khoản
 Super Admin và nhập mã 6 số của app Authenticator khi được hỏi.
 
-- Admin (管理センター): https://gaiaweb-beryl.vercel.app/ja/admin
-- Sửa trực tiếp trang chủ (編集モード): https://gaiaweb-beryl.vercel.app/ja/admin/edit
+- Admin (管理センター): https://gaialab-jp.com/ja/admin
+- Sửa trực tiếp trang chủ (編集モード): https://gaialab-jp.com/ja/admin/edit
 
 > **Nguyên tắc chung:** sửa xong bấm **下書きを保存** (lưu nháp, khách chưa thấy) hoặc **公開する** (đưa lên web).
 > Sau khi 公開, web cập nhật ngay; nếu chưa thấy thì tải lại trang (Ctrl + F5).
@@ -13,7 +13,7 @@ Super Admin và nhập mã 6 số của app Authenticator khi được hỏi.
 
 ## 1. Sửa chữ và ảnh trên trang chủ — cách nhanh nhất
 
-1. Mở https://gaiaweb-beryl.vercel.app/ja/admin/edit (hoặc ở trang chủ bấm nút **このページを編集**).
+1. Mở https://gaialab-jp.com/ja/admin/edit (hoặc ở trang chủ bấm nút **このページを編集**).
 2. Chọn ngôn ngữ cần sửa ở thanh trên cùng (日本語 / Tiếng Việt / English).
 3. Chữ nào có **viền chấm vàng** là sửa được: bấm vào, gõ chữ mới.
    - Tiêu đề lớn: nhấn **Enter** để xuống dòng.

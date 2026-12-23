@@ -23,8 +23,8 @@ Tên các nút trên Supabase/Vercel có thể khác đôi chút theo phiên b�
 
 ## 2. Địa chỉ web
 **Authentication → URL Configuration**
-- **Site URL:** `https://gaiaweb-beryl.vercel.app`
-- **Redirect URLs** → Add URL: `https://gaiaweb-beryl.vercel.app/**`
+- **Site URL:** `https://gaialab-jp.com`
+- **Redirect URLs** → Add URL: `https://gaialab-jp.com/**`
 
 ## 3. Đăng nhập bằng email và xác thực 2 bước
 - **Authentication → Sign In / Providers → Email:** bật, và bật **Confirm email**.
@@ -51,12 +51,12 @@ Khi có tên miền riêng sẽ cài SMTP riêng để gửi email tiếng Nhậ
 | `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon / publishable key |
 | `SUPABASE_SERVICE_ROLE_KEY` | service_role / secret key |
-| `NEXT_PUBLIC_SITE_URL` | `https://gaiaweb-beryl.vercel.app` |
+| `NEXT_PUBLIC_SITE_URL` | `https://gaialab-jp.com` |
 
 3. **Deployments** → bản mới nhất → **⋯ → Redeploy**. (Bắt buộc: biến mới chỉ có hiệu lực sau khi deploy lại.)
 
 ## 6. Tạo tài khoản Super Admin và bật 2 bước
-1. Mở `https://gaiaweb-beryl.vercel.app/ja/signup`, đăng ký bằng **phandinhdinhkhmtk34@gmail.com**.
+1. Mở `https://gaialab-jp.com/ja/signup`, đăng ký bằng **phandinhdinhkhmtk34@gmail.com**.
 2. Mở email xác nhận → bấm link → vào Trang cá nhân.
 3. Mở menu **管理センター** → hệ thống chuyển sang trang **2 段階認証**:
    quét QR bằng Google Authenticator (hoặc app tương tự) → nhập mã 6 số.

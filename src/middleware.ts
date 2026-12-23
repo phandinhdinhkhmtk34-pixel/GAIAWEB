@@ -12,7 +12,27 @@ const PROTECTED = ["/dashboard", "/admin", "/mfa", "/set-password", "/checkout",
 const NEEDS_AGREEMENT = ["/dashboard", "/library", "/checkout"];
 const under = (path: string, list: string[]) => list.some((p) => path === p || path.startsWith(p + "/"));
 
+/** Old free Vercel address. Once NEXT_PUBLIC_SITE_URL points at the custom domain, visitors are sent there. */
+const OLD_HOSTS = ["gaiaweb-beryl.vercel.app"];
+
+function customDomainRedirect(request: NextRequest) {
+  const target = process.env.NEXT_PUBLIC_SITE_URL;
+  const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  if (!target || !OLD_HOSTS.includes(host)) return null;
+  let base: URL;
+  try {
+    base = new URL(target);
+  } catch {
+    return null;
+  }
+  if (base.hostname.endsWith(".vercel.app") || base.hostname === "localhost") return null;
+  const dest = new URL(request.nextUrl.pathname + request.nextUrl.search, base.origin);
+  return NextResponse.redirect(dest, 308);
+}
+
 export default async function middleware(request: NextRequest) {
+  const moved = customDomainRedirect(request);
+  if (moved) return moved;
   const response = intl(request);
   if (!isSupabaseConfigured) return response; // prototype mode: everything is demo data
 

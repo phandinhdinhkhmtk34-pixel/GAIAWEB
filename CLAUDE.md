@@ -12,7 +12,8 @@ ra lệnh bằng **tiếng Việt**; khách hàng phía Nhật (anh Kusuda) góp
 - Không bao giờ xin hay nhận khoá bí mật (service_role, Stripe secret…) trong chat. Khoá chỉ dán vào Vercel.
 
 ## Địa chỉ
-- Web: https://gaiaweb-beryl.vercel.app (ngôn ngữ mặc định `/ja`)
+- Web: https://gaialab-jp.com (ngôn ngữ mặc định `/ja`; địa chỉ cũ https://gaiaweb-beryl.vercel.app tự chuyển sang khi `NEXT_PUBLIC_SITE_URL` là tên miền mới)
+- Tên miền mua ở Cloudflare (Registrar + DNS), trỏ về Vercel.
 - Admin: `/ja/admin` (Super Admin phải bật 2FA) · Sửa trực tiếp trang chủ: `/ja/admin/edit`
 - Supabase SQL Editor: https://supabase.com/dashboard/project/hsznlblvqodptyugoaok/sql/new
 - Hướng dẫn tự sửa cho chủ web: `docs/HUONG_DAN_CHINH_SUA_WEB.md`

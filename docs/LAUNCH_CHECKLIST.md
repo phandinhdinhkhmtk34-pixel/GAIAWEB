@@ -20,7 +20,8 @@
 - [ ] ⚠️ **Stripe**: xác minh doanh nghiệp → chuyển sang live → thay khoá `sk_live_` + webhook mới (docs/STRIPE_SETUP.md)
 
 ## C. Cài đặt sau khi có tên miền
-- [ ] Vercel: gắn tên miền, đổi `NEXT_PUBLIC_SITE_URL`
+- [x] Mua tên miền gaialab-jp.com (Cloudflare)
+- [ ] Vercel: gắn tên miền, đổi `NEXT_PUBLIC_SITE_URL` = https://gaialab-jp.com, Redeploy
 - [ ] Supabase: Site URL + Redirect URLs = tên miền mới
 - [ ] Stripe: webhook trỏ về tên miền mới
 - [ ] Bật lại chặn công cụ tìm kiếm → cho Google index (mình làm)

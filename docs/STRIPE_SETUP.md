@@ -8,7 +8,7 @@ Stripe Dashboard (đang ở Sandbox) → **Developers → API keys** → **Secre
 
 ## 2. Tạo webhook (để Stripe báo cho web khi khách trả tiền)
 1. Stripe → **Developers → Webhooks** (hoặc **Workbench → Webhooks**) → **Add endpoint / Add destination**.
-2. **Endpoint URL:** `https://gaiaweb-beryl.vercel.app/api/webhooks/stripe`
+2. **Endpoint URL:** `https://gaialab-jp.com/api/webhooks/stripe`
 3. **Events** — chọn đúng 4 sự kiện:
    - `checkout.session.completed`
    - `invoice.paid`
