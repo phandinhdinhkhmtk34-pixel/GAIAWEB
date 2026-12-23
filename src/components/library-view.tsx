@@ -24,6 +24,8 @@ export interface LibItem {
   progress?: number; // 0-100
   isNew?: boolean;
   thumbnailUrl?: string | null;
+  /** Episode number inside the chapter (第N話), when the video sits in a slot. */
+  episode?: number | null;
 }
 
 /** Real catalogue + the viewer's access, passed by the server when Supabase is configured. */
@@ -303,6 +305,7 @@ function Row(props: { title: string; items: LibItem[]; canWatch: boolean; onOpen
 
 function Card({ v, canWatch, onOpen }: { v: LibItem; canWatch: boolean; onOpen: (id: string) => void }) {
   const tc = useTranslations("common");
+  const t = useTranslations("library");
   return (
     <button type="button" onClick={() => onOpen(v.id)} className="group block w-full text-left">
       <div className="relative aspect-video overflow-hidden rounded-xl ring-1 ring-white/10 transition-shadow group-hover:ring-sun-400/60">
@@ -319,7 +322,10 @@ function Card({ v, canWatch, onOpen }: { v: LibItem; canWatch: boolean; onOpen: 
           </div>
         )}
       </div>
-      <p className="mt-3 text-xs text-sun-300">{v.categoryName}</p>
+      <p className="mt-3 text-xs text-sun-300">
+        {v.categoryName}
+        {v.episode ? ` ・ ${t("episodeNo", { n: v.episode })}` : ""}
+      </p>
       <h3 className="mt-0.5 font-semibold group-hover:underline">{v.title}</h3>
       <p className="mt-1 text-sm text-white/65">{tc("minutes", { count: v.minutes })}</p>
     </button>
@@ -392,7 +398,10 @@ function PlayerDialog(props: {
       </div>
       <div className="grid gap-6 p-6 sm:grid-cols-[1fr_auto] sm:p-8">
         <div className="min-w-0">
-          <p className="text-sm text-sun-300">{v.categoryName}</p>
+          <p className="text-sm text-sun-300">
+            {v.categoryName}
+            {v.episode ? ` ・ ${t("episodeNo", { n: v.episode })}` : ""}
+          </p>
           <h2 id="player-title" className="mt-1 font-serif text-2xl font-bold">{v.title}</h2>
           {v.summary && <p className="mt-3 text-white/75">{v.summary}</p>}
         </div>

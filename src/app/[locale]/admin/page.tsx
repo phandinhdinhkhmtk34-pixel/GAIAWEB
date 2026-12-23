@@ -62,6 +62,7 @@ async function loadLive(locale: string): Promise<LiveAdmin> {
     audit: [],
     videos: [],
     categories: [],
+    episodesReady: false,
     billing: { pending: [], recent: [], contracts: [], settings: {} },
     site: null,
     inquiries: [],
@@ -177,7 +178,13 @@ async function loadLive(locale: string): Promise<LiveAdmin> {
         .filter((p) => !activeEmails.has(p.email.toLowerCase()))
         .map((p) => ({ userId: null, email: p.email, name: "", role: p.role, pending: true })),
     ],
-    categories: catalog.categories.map((c) => ({ id: c.id, name: c.name })),
+    categories: catalog.categories.map((c) => ({
+      id: c.id,
+      name: c.name,
+      episodeCount: c.episodeCount,
+      names: Object.fromEntries(catalog.categoryTranslations.filter((r) => r.entity_id === c.id).map((r) => [r.locale, r.title])),
+    })),
+    episodesReady: catalog.episodesReady,
     site: viewer.adminRole === "accounting" ? null : await loadDraftSiteContent(),
     inquiries: money
       ? (((await db.from("inquiries").select("id, name, email, company, topic, message, status, created_at").order("created_at", { ascending: false }).limit(100)).data ?? []) as {
@@ -220,8 +227,13 @@ async function loadLive(locale: string): Promise<LiveAdmin> {
       id: v.id,
       title: v.title,
       category: catName.get(v.categoryId) ?? "",
+      categoryId: v.categoryId,
+      episodeNo: v.episodeNo,
+      character: v.character,
+      texts: Object.fromEntries(catalog.translations.filter((r) => r.entity_id === v.id).map((r) => [r.locale, { title: r.title, description: r.description }])),
       state: v.state,
       minutes: v.durationSeconds ? Math.max(1, Math.round(v.durationSeconds / 60)) : 0,
+      seconds: v.durationSeconds,
       created: v.createdAt,
       viewers: viewersByVideo.get(v.id) ?? 0,
       thumbnailUrl: v.thumbnailUrl,

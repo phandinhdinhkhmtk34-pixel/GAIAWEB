@@ -8,7 +8,15 @@ import { publishSiteAction, saveSiteDraftAction } from "@/lib/admin-actions";
 import { uploadSiteImage } from "./edit-context";
 import type { ImageKind } from "@/lib/image-optimize";
 import type { HeroLayout, HomeSection, L10nText, LegalSlug, SiteContent } from "@/lib/site-content";
-import { youtubeId } from "@/lib/site-content";
+import { MAX_CHARACTERS, youtubeId } from "@/lib/site-content";
+
+/** Move one item of a list to another position. */
+function reorder<T>(list: T[], from: number, to: number): T[] {
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
 import { LEGAL_TEMPLATES } from "@/lib/legal-templates";
 import { renderLegal } from "./legal-render";
 import { Link } from "@/i18n/navigation";
@@ -287,6 +295,14 @@ export function SiteEditor({ initial, canEditPrices }: { initial: SiteContent; c
         <ul className="mt-4 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           {c.characters.map((ch, i) => (
             <li key={i} className="space-y-3 rounded-xl bg-sky-50 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-navy-900/70">{t("cmsCharacterN", { n: i + 1 })}</span>
+                <div className="flex gap-1">
+                  <button type="button" disabled={i === 0} onClick={() => update({ characters: reorder(c.characters, i, i - 1) })} aria-label={`${t("moveUp")}: ${ch.name}`} className="h-9 w-9 rounded-lg border border-navy-900/15 bg-white text-sm disabled:opacity-30">←</button>
+                  <button type="button" disabled={i === c.characters.length - 1} onClick={() => update({ characters: reorder(c.characters, i, i + 1) })} aria-label={`${t("moveDown")}: ${ch.name}`} className="h-9 w-9 rounded-lg border border-navy-900/15 bg-white text-sm disabled:opacity-30">→</button>
+                  <button type="button" onClick={() => update({ characters: c.characters.filter((_, j) => j !== i) })} aria-label={`${t("delete")}: ${ch.name}`} className="h-9 rounded-lg border border-seal/30 bg-white px-2 text-xs text-seal hover:bg-seal/5">{t("delete")}</button>
+                </div>
+              </div>
               <ImageField
                 label={t("cmsCharacterN", { n: i + 1 })}
                 url={ch.imageUrl}
@@ -305,6 +321,11 @@ export function SiteEditor({ initial, canEditPrices }: { initial: SiteContent; c
             </li>
           ))}
         </ul>
+        {c.characters.length < MAX_CHARACTERS && (
+          <button type="button" onClick={() => update({ characters: [...c.characters, { name: "", imageUrl: null, role: {} }] })} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-navy-900/30 px-4 text-sm font-semibold hover:bg-sky-100">
+            ＋ {t("cmsCharacterAdd")}
+          </button>
+        )}
       </section>
 
       <section className={section}>

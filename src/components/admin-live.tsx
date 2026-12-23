@@ -1,25 +1,20 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import clsx from "clsx";
-import { ShieldCheck, Clock, Upload, Loader2, EyeOff, Trash2, CheckCircle2, ImagePlus } from "lucide-react";
-import { useRouter } from "@/i18n/navigation";
+import { ShieldCheck, Clock, Trash2, CheckCircle2 } from "lucide-react";
 import {
   activatePlanAction,
   createThumbnailUploadAction,
-  createVideoUploadAction,
   deleteVideoAction,
   endPlanAction,
   grantAdminAction,
   revokeAdminAction,
-  saveVideoAction,
   setSeatsAction,
-  setThumbnailAction,
   setInquiryStatusAction,
   setOrgSuspendedAction,
   deleteOrgAction,
-  setVideoStateAction,
   type AdminActionState,
 } from "@/lib/admin-actions";
 import { formatDate, formatYen } from "@/lib/format";
@@ -43,8 +38,24 @@ export interface LiveAdmin {
     planPeriod: "monthly" | "annual" | null;
     suspended: boolean;
   }[];
-  videos: { id: string; title: string; category: string; state: "draft" | "published"; minutes: number; created: string; viewers: number; thumbnailUrl: string | null }[];
-  categories: { id: string; name: string }[];
+  videos: {
+    id: string;
+    title: string;
+    category: string;
+    categoryId: string;
+    episodeNo: number | null;
+    character: string;
+    texts: Record<string, { title: string; description: string }>;
+    state: "draft" | "published";
+    minutes: number;
+    seconds: number;
+    created: string;
+    viewers: number;
+    thumbnailUrl: string | null;
+  }[];
+  categories: { id: string; name: string; episodeCount: number; names: Record<string, string> }[];
+  /** False until migration 0014 (episode slots) has been run. */
+  episodesReady: boolean;
   billing: {
     pending: { id: string; code: string; org: string; amount: number; kind: string; seats: number | null; created: string }[];
     recent: { code: string; org: string; amount: number; method: string; receipt: string | null; date: string }[];
@@ -59,7 +70,7 @@ export interface LiveAdmin {
   audit: { who: string; what: string; when: string }[];
 }
 
-const ERR: Record<string, string> = {
+export const ERR: Record<string, string> = {
   forbidden: "errForbidden",
   self: "errSelf",
   emailFormat: "errEmail",
@@ -72,10 +83,12 @@ const ERR: Record<string, string> = {
   upload: "videoUploadFailed",
   imageType: "imageType",
   imageSize: "imageSize",
+  needsSql: "needsSql",
+  slotTaken: "slotTaken",
 };
 
 /** Grab one frame (10% into the video, at most 5 s) from a local file as a JPEG, in the browser. */
-async function captureFrame(file: File): Promise<Blob | null> {
+export async function captureFrame(file: File): Promise<Blob | null> {
   const url = URL.createObjectURL(file);
   try {
     const video = document.createElement("video");
@@ -121,7 +134,7 @@ async function captureFrame(file: File): Promise<Blob | null> {
 }
 
 /** Upload an image (File or captured Blob) to the thumbnails bucket; returns its path. */
-async function uploadThumbnail(original: Blob): Promise<{ path: string } | { error: string }> {
+export async function uploadThumbnail(original: Blob): Promise<{ path: string } | { error: string }> {
   const { optimizeImage, IMAGE_LIMITS } = await import("@/lib/image-optimize");
   const img = original instanceof File ? await optimizeImage(original, IMAGE_LIMITS.thumbnail) : original;
   const type = img.type || "image/jpeg";
@@ -269,184 +282,8 @@ export function PlanControls({ orgId, status, planEnd }: { orgId: string; status
   );
 }
 
-/** Upload a video file straight to private storage, then save its details. */
-export function VideoManager({ live }: { live: LiveAdmin }) {
-  const t = useTranslations("admin");
-  const tc = useTranslations("common");
-  const locale = useLocale();
-  const router = useRouter();
-  const formRef = useRef<HTMLFormElement>(null);
-  const [busy, setBusy] = useState<"idle" | "uploading" | "saving">("idle");
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const field = "mt-2 w-full rounded-xl border border-navy-900/20 bg-white px-4 py-3 focus:border-navy-700 focus:outline-none";
-  const canEdit = live.role === "super" || live.role === "editor";
-
-  async function submit(e: React.FormEvent<HTMLFormElement>, publish: boolean) {
-    e.preventDefault();
-    const form = formRef.current!;
-    const fd = new FormData(form);
-    const file = fd.get("file");
-    if (!(file instanceof File) || file.size === 0) return setMsg({ ok: false, text: t("videoMissingFile") });
-    if (!String(fd.get("title_ja") ?? "").trim()) return setMsg({ ok: false, text: t("videoMissingTitle") });
-    setMsg(null);
-    setBusy("uploading");
-    const ticket = await createVideoUploadAction({ type: file.type, size: file.size });
-    if ("error" in ticket) {
-      setBusy("idle");
-      return setMsg({ ok: false, text: t(ERR[ticket.error ?? ""] ?? "errGeneric") });
-    }
-    const { createClient } = await import("@/lib/supabase/browser");
-    const { error } = await createClient().storage.from("videos").uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
-    if (error) {
-      setBusy("idle");
-      return setMsg({ ok: false, text: t("videoUploadFailed") });
-    }
-    setBusy("saving");
-    // Cover image: the one chosen, otherwise a frame captured from the video itself.
-    const chosen = fd.get("thumb");
-    const cover = chosen instanceof File && chosen.size > 0 ? chosen : await captureFrame(file);
-    if (cover) {
-      const up = await uploadThumbnail(cover);
-      if ("path" in up) fd.set("thumbnailPath", up.path);
-    }
-    fd.delete("thumb");
-    fd.delete("file");
-    fd.set("storagePath", ticket.path);
-    fd.set("publish", publish ? "1" : "0");
-    fd.set("locale", locale);
-    const res = await saveVideoAction(undefined, fd);
-    setBusy("idle");
-    if (res?.error) return setMsg({ ok: false, text: t(ERR[res.error] ?? "errGeneric") });
-    form.reset();
-    setMsg({ ok: true, text: t(res?.ok ?? "videoSaved") });
-    router.refresh();
-  }
-
-  return (
-    <div className="space-y-6">
-      {canEdit && (
-        <form ref={formRef} onSubmit={(e) => submit(e, true)} className="grid gap-5 rounded-2xl border border-navy-900/10 bg-white p-6 lg:grid-cols-2">
-          <div className="lg:col-span-2">
-            <h2 className="text-lg font-bold">{t("videoAddTitle")}</h2>
-            <p className="mt-1 text-sm text-navy-900/70">{t("videoAddBody")}</p>
-          </div>
-          <div className="lg:col-span-2">
-            <label htmlFor="v-file" className="text-sm font-medium">{t("videoFile")}</label>
-            <input id="v-file" name="file" type="file" accept="video/mp4,video/webm,video/quicktime" className="mt-2 block w-full text-sm file:mr-4 file:min-h-11 file:rounded-lg file:border-0 file:bg-navy-900 file:px-4 file:font-semibold file:text-white" />
-            <p className="mt-1.5 text-xs text-navy-900/70">{t("videoFileHint")}</p>
-          </div>
-          <div className="lg:col-span-2">
-            <label htmlFor="v-thumb" className="text-sm font-medium">{t("thumbField")}</label>
-            <input id="v-thumb" name="thumb" type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-sm file:mr-4 file:min-h-11 file:rounded-lg file:border-0 file:bg-sky-100 file:px-4 file:font-semibold file:text-navy-900" />
-            <p className="mt-1.5 text-xs text-navy-900/70">{t("thumbHint")}</p>
-          </div>
-          <div>
-            <label htmlFor="v-cat" className="text-sm font-medium">{t("videoCategory")}</label>
-            <select id="v-cat" name="categoryId" className={field}>
-              {live.categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="v-char" className="text-sm font-medium">{t("videoCharacter")}</label>
-            <input id="v-char" name="character" className={field} placeholder="Hikari" />
-          </div>
-          {(["ja", "vi", "en"] as const).map((l) => (
-            <div key={l} className="grid gap-3 lg:col-span-2 lg:grid-cols-2">
-              <div>
-                <label htmlFor={`v-title-${l}`} className="text-sm font-medium">
-                  {t("videoTitleField")} ({l === "ja" ? "日本語" : l === "vi" ? "Tiếng Việt" : "English"}){l === "ja" ? " *" : ""}
-                </label>
-                <input id={`v-title-${l}`} name={`title_${l}`} className={field} required={l === "ja"} />
-              </div>
-              <div>
-                <label htmlFor={`v-desc-${l}`} className="text-sm font-medium">
-                  {t("videoDescField")} ({l === "ja" ? "日本語" : l === "vi" ? "Tiếng Việt" : "English"})
-                </label>
-                <input id={`v-desc-${l}`} name={`desc_${l}`} className={field} />
-              </div>
-            </div>
-          ))}
-          <div className="flex flex-wrap items-center gap-3 lg:col-span-2">
-            <button type="button" disabled={busy !== "idle"} onClick={(e) => submit(e as unknown as React.FormEvent<HTMLFormElement>, false)} className="min-h-12 rounded-xl border border-navy-900/20 px-5 font-semibold hover:bg-sky-100 disabled:opacity-60">
-              {t("saveDraft")}
-            </button>
-            <button type="submit" disabled={busy !== "idle"} className="btn-3d disabled:opacity-60">
-              {busy === "idle" ? <Upload size={18} aria-hidden /> : <Loader2 size={18} className="animate-spin" aria-hidden />}
-              {busy === "uploading" ? t("videoUploading") : busy === "saving" ? t("videoSaving") : t("videoUploadPublish")}
-            </button>
-            <p role="status" className={clsx("text-sm", msg?.ok ? "text-leaf" : "text-seal")}>{msg?.text}</p>
-          </div>
-        </form>
-      )}
-
-      <section className="rounded-2xl border border-navy-900/10 bg-white p-6">
-        <h2 className="mb-4 text-lg font-bold">{t("videosTitle")}</h2>
-        {live.videos.length === 0 ? (
-          <p className="text-navy-900/70">{t("noVideos")}</p>
-        ) : (
-          <div className="-mx-6 overflow-x-auto px-6">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="text-navy-900/70">
-                <tr className="border-b border-navy-900/10">
-                  <th className="py-3 font-medium">{t("videosTitle")}</th>
-                  <th className="py-3 font-medium">{t("videoCategory")}</th>
-                  <th className="py-3 font-medium">{t("published")}</th>
-                  <th className="py-3 text-right font-medium">{t("viewers")}</th>
-                  <th className="py-3 text-right font-medium"><span className="sr-only">{t("actions")}</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {live.videos.map((v) => (
-                  <tr key={v.id} className="border-b border-navy-900/6 last:border-0">
-                    <td className="py-3.5">
-                      <div className="flex items-center gap-3">
-                        <ThumbCell videoId={v.id} url={v.thumbnailUrl} title={v.title} canEdit={canEdit} />
-                        <div className="min-w-0">
-                      <p className="font-semibold">{v.title}</p>
-                      <p className="text-xs text-navy-900/70">
-                        {formatDate(v.created, locale)} · {v.minutes ? tc("minutes", { count: v.minutes }) : "—"}
-                      </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3.5">{v.category}</td>
-                    <td className="py-3.5">
-                      <span className={clsx("rounded-full px-2.5 py-1 text-xs font-semibold", v.state === "published" ? "bg-leaf/10 text-leaf" : "bg-sky-100 text-navy-700")}>
-                        {v.state === "published" ? t("published") : t("draft")}
-                      </span>
-                    </td>
-                    <td className="py-3.5 text-right tabular-nums">{v.viewers}</td>
-                    <td className="py-3.5">
-                      {canEdit && (
-                        <div className="flex justify-end gap-2">
-                          <form action={setVideoStateAction}>
-                            <input type="hidden" name="locale" value={locale} />
-                            <input type="hidden" name="videoId" value={v.id} />
-                            <input type="hidden" name="publish" value={v.state === "published" ? "0" : "1"} />
-                            <button type="submit" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-navy-900/15 px-3 text-xs font-semibold hover:bg-sky-100">
-                              {v.state === "published" ? <EyeOff size={14} aria-hidden /> : <CheckCircle2 size={14} aria-hidden />}
-                              {v.state === "published" ? t("unpublish") : t("publish")}
-                            </button>
-                          </form>
-                          <DeleteVideo id={v.id} title={v.title} />
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-    </div>
-  );
-}
-
 /** Two-step delete: the first press asks, the second deletes (browser confirm() is not used). */
-function DeleteVideo({ id, title }: { id: string; title: string }) {
+export function DeleteVideo({ id, title }: { id: string; title: string }) {
   const t = useTranslations("admin");
   const locale = useLocale();
   const [armed, setArmed] = useState(false);
@@ -467,63 +304,6 @@ function DeleteVideo({ id, title }: { id: string; title: string }) {
   );
 }
 
-
-/** Cover image preview with a "change" control for existing videos. */
-function ThumbCell({ videoId, url, title, canEdit }: { videoId: string; url: string | null; title: string; canEdit: boolean }) {
-  const t = useTranslations("admin");
-  const locale = useLocale();
-  const router = useRouter();
-  const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  async function change(file: File) {
-    setBusy(true);
-    setErr(null);
-    const up = await uploadThumbnail(file);
-    if ("error" in up) {
-      setBusy(false);
-      return setErr(t(ERR[up.error] ?? "errGeneric"));
-    }
-    const res = await setThumbnailAction({ videoId, path: up.path, locale });
-    setBusy(false);
-    if ("error" in res) return setErr(t("errGeneric"));
-    router.refresh();
-  }
-
-  return (
-    <div className="shrink-0">
-      <button
-        type="button"
-        disabled={!canEdit || busy}
-        onClick={() => input.current?.click()}
-        aria-label={`${t("thumbChange")}: ${title}`}
-        className="group relative block h-14 w-24 overflow-hidden rounded-lg bg-navy-900 ring-1 ring-navy-900/10"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : null}
-        {canEdit && (
-          <span className="absolute inset-0 flex items-center justify-center bg-navy-950/55 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-            {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <ImagePlus size={16} aria-hidden />}
-          </span>
-        )}
-      </button>
-      <input
-        ref={input}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        className="sr-only"
-        tabIndex={-1}
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) change(f);
-          e.target.value = "";
-        }}
-      />
-      {err && <p role="alert" className="mt-1 max-w-24 text-[11px] text-seal">{err}</p>}
-    </div>
-  );
-}
 
 /* ---------------------------------------------------------------- payments */
 

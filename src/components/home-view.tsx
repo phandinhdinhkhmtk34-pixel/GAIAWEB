@@ -87,7 +87,7 @@ export function HomeView({ content, catalog, preview = false }: { content: SiteC
             <div className="flex flex-wrap items-end justify-between gap-4">
               <h2 className="font-serif text-3xl font-bold sm:text-4xl">{t("charactersTitle")}</h2>
             </div>
-            <ul className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <ul className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-5">
               {content.characters.map((c, i) => (
                 <li key={i} className="overflow-hidden rounded-2xl border border-navy-900/10 bg-sky-50">
                   <EditableImage path={`characters.${i}.imageUrl`} label={ta("cmsCharacterN", { n: i + 1 })} kind="character">

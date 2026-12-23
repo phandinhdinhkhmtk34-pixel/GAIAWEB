@@ -10,6 +10,8 @@ export interface CatalogCategory {
   id: string;
   slug: string;
   name: string;
+  /** Number of episode slots shown in Admin (20 unless more were added). */
+  episodeCount: number;
 }
 
 export interface CatalogVideo {
@@ -26,6 +28,9 @@ export interface CatalogVideo {
   publishedAt: string | null;
   createdAt: string;
   thumbnailUrl: string | null;
+  /** Episode number inside the chapter; null for videos not placed in a slot (old test uploads). */
+  episodeNo: number | null;
+  storagePath: string | null;
 }
 
 type Tr = { entity_type: string; entity_id: string; locale: string; title: string; description: string };
@@ -42,25 +47,41 @@ function pickTr(rows: Tr[], id: string, locale: string) {
  */
 export async function loadCatalog(locale: string, opts: { includeDrafts?: boolean } = {}) {
   const db = opts.includeDrafts ? createAdminClient() : await createClient();
-  let videoQuery = db
-    .from("videos")
-    .select("id, category_id, character_name, duration_seconds, state, published_at, created_at, thumbnail_path")
-    .order("published_at", { ascending: false, nullsFirst: true })
-    .order("created_at", { ascending: false });
-  if (!opts.includeDrafts) videoQuery = videoQuery.eq("state", "published");
+  const videoQuery = (cols: string) => {
+    let q = db
+      .from("videos")
+      .select(cols)
+      .order("published_at", { ascending: false, nullsFirst: true })
+      .order("created_at", { ascending: false });
+    if (!opts.includeDrafts) q = q.eq("state", "published");
+    return q;
+  };
+  const BASE = "id, category_id, character_name, duration_seconds, state, published_at, created_at, thumbnail_path, storage_path";
 
-  const [{ data: cats }, { data: vids }, { data: trs }, { data: subs }] = await Promise.all([
-    db.from("categories").select("id, slug, sort_order").order("sort_order"),
-    videoQuery,
+  const [catRes, vidRes, { data: trs }, { data: subs }] = await Promise.all([
+    db.from("categories").select("id, slug, sort_order, episode_count").order("sort_order"),
+    videoQuery(`${BASE}, episode_no`),
     db.from("translations").select("entity_type, entity_id, locale, title, description"),
     db.from("subtitles").select("video_id, locale"),
   ]);
+  // Before migration 0014 the episode columns do not exist yet: read without them.
+  const cats = (catRes.error ? (await db.from("categories").select("id, slug, sort_order").order("sort_order")).data : catRes.data) as
+    | { id: string; slug: string; sort_order: number; episode_count?: number }[]
+    | null;
+  const vids = (vidRes.error ? (await videoQuery(BASE)).data : vidRes.data) as unknown as
+    | {
+        id: string; category_id: string; character_name: string; duration_seconds: number; state: "draft" | "published";
+        published_at: string | null; created_at: string; thumbnail_path: string | null; storage_path: string | null; episode_no?: number | null;
+      }[]
+    | null;
   const tr = (trs ?? []) as Tr[];
   const categories: CatalogCategory[] = (cats ?? []).map((c) => ({
     id: c.id,
     slug: c.slug,
     name: pickTr(tr.filter((r) => r.entity_type === "category"), c.id, locale)?.title ?? c.slug,
+    episodeCount: c.episode_count ?? 20,
   }));
+  const orderOf = new Map(categories.map((c, i) => [c.id, i]));
   const slugOf = new Map(categories.map((c) => [c.id, c.slug]));
   const vtr = tr.filter((r) => r.entity_type === "video");
   const videos: CatalogVideo[] = (vids ?? []).map((v) => {
@@ -79,9 +100,20 @@ export async function loadCatalog(locale: string, opts: { includeDrafts?: boolea
       publishedAt: v.published_at,
       createdAt: v.created_at,
       thumbnailUrl: thumbnailUrl(v.thumbnail_path),
+      episodeNo: v.episode_no ?? null,
+      storagePath: v.storage_path,
     };
   });
-  return { categories, videos, translations: vtr };
+  // Chapter order, then episode 1, 2, 3 …; unplaced videos keep their newest-first order at the end of their chapter.
+  videos.sort((a, b) => {
+    const c = (orderOf.get(a.categoryId) ?? 99) - (orderOf.get(b.categoryId) ?? 99);
+    if (c) return c;
+    if (a.episodeNo != null && b.episodeNo != null) return a.episodeNo - b.episodeNo;
+    if (a.episodeNo != null) return -1;
+    if (b.episodeNo != null) return 1;
+    return 0;
+  });
+  return { categories, videos, translations: vtr, categoryTranslations: tr.filter((r) => r.entity_type === "category"), episodesReady: !catRes.error && !vidRes.error };
 }
 
 /** The signed-in member's progress and favorites (RLS: own rows only). */

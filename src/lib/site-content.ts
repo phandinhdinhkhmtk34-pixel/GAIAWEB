@@ -53,6 +53,9 @@ export interface SiteContent {
 export const LEGAL_SLUGS = ["tokushoho", "privacy", "terms", "contract"] as const;
 export type LegalSlug = (typeof LEGAL_SLUGS)[number];
 
+/** Characters shown on the homepage: Admin can add or remove them, up to this many. */
+export const MAX_CHARACTERS = 24;
+
 export const DEFAULT_CHARACTER_NAMES = ["Hikari", "Sora", "Ren", "Aoi", "Kaito", "Mei", "Daichi", "Yui"];
 /** Portraits cut from the GAIA key visual (public/characters), used until Admin uploads its own. */
 export const DEFAULT_CHARACTER_IMAGES = DEFAULT_CHARACTER_NAMES.map((_, i) => `/characters/c${i + 1}.webp`);
@@ -114,9 +117,11 @@ export function normalizeSiteContent(raw: unknown): SiteContent {
     introTitle: text(r.introTitle),
     introBody: text(r.introBody),
     footerAbout: text(r.footerAbout),
-    characters: d.characters.map((def, i) => {
-      const c = (chars[i] ?? {}) as Partial<SiteCharacter>;
-      return { name: str(c.name) || def.name, imageUrl: url(c.imageUrl) ?? def.imageUrl, role: text(c.role) };
+    // A saved list keeps its own length (characters can be added or removed); nothing saved yet → the defaults.
+    characters: (chars.length ? chars.slice(0, MAX_CHARACTERS) : d.characters).map((raw, i) => {
+      const c = (raw ?? {}) as Partial<SiteCharacter>;
+      const def = d.characters[i];
+      return { name: str(c.name).slice(0, 60) || def?.name || "", imageUrl: url(c.imageUrl) ?? def?.imageUrl ?? null, role: text(c.role) };
     }),
     company: {
       name: str(r.company?.name),

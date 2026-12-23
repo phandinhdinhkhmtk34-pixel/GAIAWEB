@@ -14,7 +14,8 @@ import { DEFAULT_PRICES, quote } from "@/lib/pricing";
 import { formatDate, formatDateTime, formatNumber, formatYen } from "@/lib/format";
 import { DemoTag } from "./demo-banner";
 import { SiteEditor } from "./site-editor";
-import { LiveAdmins, LiveInquiries, LivePayments, OrgControls, PlanControls, SeatsEditor, VideoManager, type LiveAdmin } from "./admin-live";
+import { LiveAdmins, LiveInquiries, LivePayments, OrgControls, PlanControls, SeatsEditor, type LiveAdmin } from "./admin-live";
+import { EpisodeManager } from "./episode-manager";
 
 export type { LiveAdmin };
 
@@ -114,7 +115,7 @@ export function AdminView({ live }: { live?: LiveAdmin }) {
         {current === "overview" && <Overview role={role} live={live} />}
         {current === "payments" && (live ? <LivePayments live={live} /> : <Payments />)}
         {current === "users" && <Members live={live} />}
-        {current === "videos" && (live ? <VideoManager live={live} /> : <Videos />)}
+        {current === "videos" && (live ? <EpisodeManager live={live} /> : <Videos />)}
         {current === "content" && (live?.site ? <SiteEditor initial={live.site} canEditPrices={live.role === "super"} /> : <Content />)}
         {current === "audit" && <Audit live={live} />}
         {current === "admins" && live && <LiveAdmins live={live} />}

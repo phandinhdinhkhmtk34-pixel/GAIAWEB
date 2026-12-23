@@ -119,58 +119,6 @@ export async function createVideoUploadAction(input: { type: string; size: numbe
 
 const LOCALES_FOR_TEXT = ["ja", "vi", "en"] as const;
 
-/** Step 2: save the video's details once the file is uploaded. */
-export async function saveVideoAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
-  const me = await requireRole(["super", "editor"]);
-  if (!me) return { error: "forbidden" };
-  const path = String(fd.get("storagePath") ?? "");
-  const categoryId = String(fd.get("categoryId") ?? "");
-  const character = String(fd.get("character") ?? "").trim().slice(0, 60);
-  const rawThumb = String(fd.get("thumbnailPath") ?? "");
-  const thumbnailPath = /^\d{4}-\d{2}\/[0-9a-f-]{36}\.(jpg|png|webp)$/.test(rawThumb) ? rawThumb : null;
-  const publish = fd.get("publish") === "1";
-  const titles = Object.fromEntries(LOCALES_FOR_TEXT.map((l) => [l, String(fd.get(`title_${l}`) ?? "").trim().slice(0, 120)]));
-  const descs = Object.fromEntries(LOCALES_FOR_TEXT.map((l) => [l, String(fd.get(`desc_${l}`) ?? "").trim().slice(0, 600)]));
-  if (!path || !categoryId) return { error: "videoMissingFile" };
-  if (!titles.ja) return { error: "videoMissingTitle" };
-
-  const db = createAdminClient();
-  // The file must really exist in the bucket before we point a video at it.
-  const folder = path.split("/").slice(0, -1).join("/");
-  const name = path.split("/").pop() ?? "";
-  const { data: listed } = await db.storage.from("videos").list(folder, { search: name });
-  if (!listed?.some((f) => f.name === name)) return { error: "videoMissingFile" };
-
-  const { data: video, error } = await db
-    .from("videos")
-    .insert({
-      category_id: categoryId,
-      storage_path: path,
-      character_name: character,
-      thumbnail_path: thumbnailPath,
-      state: publish ? "published" : "draft",
-      published_at: publish ? new Date().toISOString() : null,
-      created_by: me.id,
-    })
-    .select("id")
-    .single();
-  if (error || !video) return { error: "generic" };
-
-  const rows = LOCALES_FOR_TEXT.filter((l) => titles[l]).map((l) => ({
-    entity_type: "video",
-    entity_id: video.id,
-    locale: l,
-    title: titles[l],
-    description: descs[l] ?? "",
-    is_draft: false,
-  }));
-  await db.from("translations").insert(rows);
-  await db.from("audit_log").insert({ actor_id: me.id, action: publish ? "publish_video" : "add_video", target: titles.ja });
-  revalidatePath(`/${localeOf(fd)}/admin`);
-  revalidatePath(`/${localeOf(fd)}/library`);
-  return { ok: publish ? "videoPublished" : "videoSaved" };
-}
-
 export async function setVideoStateAction(fd: FormData) {
   const me = await requireRole(["super", "editor"]);
   if (!me) return;
@@ -200,6 +148,158 @@ export async function deleteVideoAction(fd: FormData) {
   await db.from("audit_log").insert({ actor_id: me.id, action: "delete_video", target: id });
   revalidatePath(`/${localeOf(fd)}/admin`);
   revalidatePath(`/${localeOf(fd)}/library`);
+}
+
+/* ---------------------------------------------------------------- episodes */
+
+const VIDEO_PATH = /^\d{4}-\d{2}\/[0-9a-f-]{36}\.(mp4|webm|mov)$/;
+/** Postgres "column does not exist": migration 0014 has not been run yet. */
+const missingColumn = (e: { code?: string } | null) => e?.code === "42703" || e?.code === "PGRST204";
+
+function revalidateVideos(fd: FormData) {
+  const l = localeOf(fd);
+  revalidatePath(`/${l}/admin`);
+  revalidatePath(`/${l}/library`);
+  revalidatePath(`/${l}`);
+}
+
+async function fileUploaded(db: ReturnType<typeof createAdminClient>, path: string) {
+  if (!VIDEO_PATH.test(path)) return false;
+  const [folder, name] = path.split("/");
+  const { data } = await db.storage.from("videos").list(folder, { search: name });
+  return Boolean(data?.some((f) => f.name === name));
+}
+
+/**
+ * Save one episode slot (第N章・第M話): creates the video the first time, afterwards updates its texts and,
+ * when a new file or cover was uploaded, swaps them and removes the old files.
+ */
+export async function saveEpisodeAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
+  const me = await requireRole(["super", "editor"]);
+  if (!me) return { error: "forbidden" };
+  const videoId = String(fd.get("videoId") ?? "");
+  const categoryId = String(fd.get("categoryId") ?? "");
+  const episodeNo = Number(fd.get("episodeNo"));
+  const newPath = String(fd.get("storagePath") ?? "");
+  const rawThumb = String(fd.get("thumbnailPath") ?? "");
+  const thumbnailPath = THUMB_PATH.test(rawThumb) ? rawThumb : null;
+  const duration = Math.round(Number(fd.get("durationSeconds")) || 0);
+  const character = String(fd.get("character") ?? "").trim().slice(0, 60);
+  const publish = String(fd.get("publish") ?? "keep"); // "1" | "0" | "keep"
+  const titles = Object.fromEntries(LOCALES_FOR_TEXT.map((l) => [l, String(fd.get(`title_${l}`) ?? "").trim().slice(0, 120)]));
+  const descs = Object.fromEntries(LOCALES_FOR_TEXT.map((l) => [l, String(fd.get(`desc_${l}`) ?? "").trim().slice(0, 600)]));
+  if (!titles.ja) return { error: "videoMissingTitle" };
+  if (!categoryId || !Number.isInteger(episodeNo) || episodeNo < 1 || episodeNo > 999) return { error: "generic" };
+
+  const db = createAdminClient();
+  if (newPath && !(await fileUploaded(db, newPath))) return { error: "videoMissingFile" };
+  const state = publish === "1" ? { state: "published", published_at: new Date().toISOString() } : publish === "0" ? { state: "draft", published_at: null } : {};
+
+  let id = videoId;
+  if (!id) {
+    if (!newPath) return { error: "videoMissingFile" };
+    const { data: video, error } = await db
+      .from("videos")
+      .insert({
+        category_id: categoryId,
+        episode_no: episodeNo,
+        storage_path: newPath,
+        character_name: character,
+        thumbnail_path: thumbnailPath,
+        duration_seconds: duration,
+        created_by: me.id,
+        state: "draft",
+        ...state,
+      })
+      .select("id")
+      .single();
+    if (missingColumn(error)) return { error: "needsSql" };
+    if (error?.code === "23505") return { error: "slotTaken" };
+    if (error || !video) return { error: "generic" };
+    id = video.id;
+  } else {
+    const { data: old } = await db.from("videos").select("storage_path, thumbnail_path").eq("id", id).maybeSingle();
+    if (!old) return { error: "generic" };
+    const patch: Record<string, unknown> = { character_name: character, ...state };
+    if (newPath) {
+      patch.storage_path = newPath;
+      if (duration) patch.duration_seconds = duration;
+    }
+    if (thumbnailPath) patch.thumbnail_path = thumbnailPath;
+    const { error } = await db.from("videos").update(patch).eq("id", id);
+    if (error) return { error: "generic" };
+    if (newPath && old.storage_path && old.storage_path !== newPath) await db.storage.from("videos").remove([old.storage_path]);
+    if (thumbnailPath && old.thumbnail_path && old.thumbnail_path !== thumbnailPath) await db.storage.from("thumbnails").remove([old.thumbnail_path]);
+  }
+
+  const keep = LOCALES_FOR_TEXT.filter((l) => titles[l]);
+  await db.from("translations").upsert(
+    keep.map((l) => ({ entity_type: "video", entity_id: id, locale: l, title: titles[l], description: descs[l] ?? "", is_draft: false })),
+    { onConflict: "entity_type,entity_id,locale" },
+  );
+  const drop = LOCALES_FOR_TEXT.filter((l) => !titles[l]);
+  if (drop.length) await db.from("translations").delete().eq("entity_type", "video").eq("entity_id", id).in("locale", drop);
+  await db.from("audit_log").insert({ actor_id: me.id, action: publish === "1" ? "publish_video" : "add_video", target: titles.ja });
+  revalidateVideos(fd);
+  return { ok: publish === "1" ? "videoPublished" : "videoSaved" };
+}
+
+/** Add one more empty episode slot to a chapter, or remove the last one when it is empty. */
+export async function changeEpisodeCountAction(fd: FormData) {
+  const me = await requireRole(["super", "editor"]);
+  if (!me) return;
+  const categoryId = String(fd.get("categoryId") ?? "");
+  const delta = fd.get("delta") === "-1" ? -1 : 1;
+  const db = createAdminClient();
+  const { data: cat, error } = await db.from("categories").select("episode_count").eq("id", categoryId).maybeSingle();
+  if (error || !cat) return;
+  const next = cat.episode_count + delta;
+  if (next < 1 || next > 200) return;
+  if (delta < 0) {
+    const { count } = await db.from("videos").select("id", { count: "exact", head: true }).eq("category_id", categoryId).eq("episode_no", cat.episode_count);
+    if (count) return; // the last slot still holds a video
+  }
+  await db.from("categories").update({ episode_count: next }).eq("id", categoryId);
+  revalidateVideos(fd);
+}
+
+/** Rename a chapter (Japanese required; Vietnamese and English optional). */
+export async function renameChapterAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
+  const me = await requireRole(["super", "editor"]);
+  if (!me) return { error: "forbidden" };
+  const categoryId = String(fd.get("categoryId") ?? "");
+  const titles = Object.fromEntries(LOCALES_FOR_TEXT.map((l) => [l, String(fd.get(`title_${l}`) ?? "").trim().slice(0, 80)]));
+  if (!categoryId || !titles.ja) return { error: "videoMissingTitle" };
+  const db = createAdminClient();
+  const rows = LOCALES_FOR_TEXT.filter((l) => titles[l]).map((l) => ({ entity_type: "category", entity_id: categoryId, locale: l, title: titles[l], description: "", is_draft: false }));
+  const { error } = await db.from("translations").upsert(rows, { onConflict: "entity_type,entity_id,locale" });
+  if (error) return { error: "generic" };
+  await db.from("audit_log").insert({ actor_id: me.id, action: "rename_chapter", target: titles.ja });
+  revalidateVideos(fd);
+  return { ok: "chapterSaved" };
+}
+
+/** Super admin: remove every video that is not placed in an episode slot (the old test uploads), files included. */
+export async function deleteUnassignedVideosAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
+  const me = await requireSuper();
+  if (!me) return { error: "forbidden" };
+  const db = createAdminClient();
+  const { data: rows, error } = await db.from("videos").select("id, storage_path, thumbnail_path").is("episode_no", null);
+  if (missingColumn(error)) return { error: "needsSql" };
+  if (error) return { error: "generic" };
+  const list = rows ?? [];
+  if (!list.length) return { ok: "testVideosNone" };
+  const ids = list.map((v) => v.id);
+  await db.from("translations").delete().eq("entity_type", "video").in("entity_id", ids);
+  const { error: delErr } = await db.from("videos").delete().in("id", ids);
+  if (delErr) return { error: "generic" };
+  const files = list.map((v) => v.storage_path).filter((x): x is string => Boolean(x));
+  const thumbs = list.map((v) => v.thumbnail_path).filter((x): x is string => Boolean(x));
+  if (files.length) await db.storage.from("videos").remove(files);
+  if (thumbs.length) await db.storage.from("thumbnails").remove(thumbs);
+  await db.from("audit_log").insert({ actor_id: me.id, action: "delete_video", target: `${list.length} test videos` });
+  revalidateVideos(fd);
+  return { ok: "testVideosDeleted" };
 }
 
 /* ----------------------------------------------------------- subscriptions */
