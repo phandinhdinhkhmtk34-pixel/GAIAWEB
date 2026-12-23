@@ -21,7 +21,8 @@
 
 ## C. Cài đặt sau khi có tên miền
 - [x] Mua tên miền gaialab-jp.com (Cloudflare)
-- [ ] Vercel: gắn tên miền, đổi `NEXT_PUBLIC_SITE_URL` = https://gaialab-jp.com, Redeploy
+- [x] Vercel: gắn tên miền, `NEXT_PUBLIC_SITE_URL` = https://www.gaialab-jp.com, Redeploy
+- [x] Supabase: Site URL + Redirect URLs cho tên miền mới
 - [ ] Supabase: Site URL + Redirect URLs = tên miền mới
 - [ ] Stripe: webhook trỏ về tên miền mới
 - [ ] Bật lại chặn công cụ tìm kiếm → cho Google index (mình làm)

@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 
 const args = process.argv.slice(2);
 const pick = (flag) => args.flatMap((a, i) => (a === flag ? [args[i + 1]] : []));
-const BASE = pick("--url")[0] ?? "https://gaiaweb-beryl.vercel.app";
+const BASE = pick("--url")[0] ?? "https://www.gaialab-jp.com";
 const HAS = pick("--has");
 const NOT = pick("--not");
 const PAGES = ["/ja", "/vi", "/en", "/ja/library", "/ja/faq", "/ja/contact", "/ja/login", "/ja/signup", "/ja/legal/terms", "/ja/legal/contract"];
