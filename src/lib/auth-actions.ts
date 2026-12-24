@@ -82,6 +82,8 @@ export async function signUpAction(_: FormState, fd: FormData): Promise<FormStat
     [`${kind === "company" ? `${orgName}（${displayName}）` : displayName} <${email}> が会員登録しました。`, "視聴を許可する場合は、管理画面の「会員」から「視聴を許可」を押してください。"],
     { href: `${siteUrl()}/ja/admin`, label: "管理画面を開く" },
   );
+  // When email confirmation is turned off in Supabase, the account is signed in at once.
+  if (data.session) redirect(`/${locale}/dashboard`);
   return { ok: "checkEmail", email };
 }
 
