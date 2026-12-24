@@ -108,3 +108,9 @@ export async function streamPlayback(path: string, seconds: number): Promise<{ u
   // The public address has the video id where the signed token must go.
   return { url: v.playback.hls.replace(`/${uid}/`, `/${token}/`) };
 }
+
+/** For the health check: "off" (not set up), "ok" (token works), "error" (set up but Cloudflare refused). */
+export async function streamStatus(): Promise<"off" | "ok" | "error"> {
+  if (!streamEnabled) return "off";
+  return (await api<unknown[]>("?limit=1")) ? "ok" : "error";
+}
