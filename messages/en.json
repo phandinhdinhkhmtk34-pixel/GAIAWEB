@@ -126,7 +126,10 @@
     ],
     "categoriesLead": "From professional basics to leadership and management: five chapters, 100 episodes.",
     "chapterNo": "Chapter {n}",
-    "chapterEpisodes": "{count} episodes"
+    "chapterEpisodes": "{count} episodes",
+    "preLaunchTitle": "Early member registration is open",
+    "preLaunchBody": "Register for free first. After we confirm, we will open the videos to you. We will announce when subscriptions start.",
+    "ctaRegister": "Register free"
   },
   "library": {
     "title": "Video library",
@@ -164,7 +167,11 @@
     "playError": "The video couldn't be loaded.",
     "retry": "Try again",
     "loading": "Loading",
-    "episodeNo": "Episode {n}"
+    "episodeNo": "Episode {n}",
+    "bannerAwaiting": "Thank you for registering. You can watch once we grant access.",
+    "lockedAwaiting": "You can watch once we confirm your account. Please wait a little.",
+    "playProcessing": "This video is still processing. Please try again in a few minutes.",
+    "fullscreen": "Full screen"
   },
   "dashboard": {
     "title": "My page",
@@ -266,7 +273,12 @@
     "viewContract": "View contract",
     "contractMonthly": "Monthly plan",
     "contractAnnual": "Annual plan",
-    "contractSeats": "{count} accounts"
+    "contractSeats": "{count} accounts",
+    "accessGranted": "You can watch",
+    "accessGrantedBody": "Viewing has been granted. You can watch every video.",
+    "goLibrary": "Go to the library",
+    "accessWaiting": "Waiting for viewing access",
+    "accessWaitingBody": "Thank you for registering. You can watch once we confirm your account."
   },
   "admin": {
     "title": "Admin center",
@@ -537,7 +549,23 @@
     "testVideosConfirm": "Really delete {count} videos",
     "testVideosDeleted": "Test videos deleted.",
     "testVideosNone": "There are no test videos to delete.",
-    "cmsCharacterAdd": "Add character"
+    "cmsCharacterAdd": "Add character",
+    "accessColumn": "Viewing",
+    "accessOn": "Granted",
+    "accessGrant": "Grant viewing",
+    "accessRevoke": "Revoke",
+    "accessWaiting": "Waiting",
+    "needsSqlAccess": "Run SQL 0015 first to grant viewing.",
+    "salesTitle": "Sales",
+    "salesHint": "While off, anyone can register, but only accounts you grant viewing (Customers → Grant viewing) can watch. Checkout is hidden.",
+    "salesOn": "Sales open (paying unlocks videos automatically)",
+    "salesOff": "Before launch (only accounts granted by an admin can watch)",
+    "salesOnBody": "Pricing buttons lead to sign-up and payment.",
+    "salesOffBody": "Pricing buttons become “Register free”; payment is unavailable.",
+    "videoSizeStream": "Files can be up to 200 MB.",
+    "storeStream": "Video storage: Cloudflare Stream (protected, up to 200 MB)",
+    "storeSupabase": "Video storage: Supabase (temporary, up to 50 MB). Switches automatically once Cloudflare Stream is set up.",
+    "videoFileHintStream": "MP4 recommended, up to 200 MB. Playback is ready a few minutes after upload."
   },
   "auth": {
     "notConfigured": "Sign-in is not set up yet (showing the prototype).",
@@ -687,7 +715,8 @@
       "forbidden": "You don't have permission for this.",
       "notPending": "This order was already handled.",
       "agreeRequired": "Please agree to the Terms of service to continue.",
-      "partyRequired": "Please enter the contracting party (name, address, contact person)."
+      "partyRequired": "Please enter the contracting party (name, address, contact person).",
+      "salesClosed": "Subscriptions are not open yet."
     },
     "bankCancel": "Cancel (keep access until the period ends)",
     "bankResume": "Undo cancellation",
@@ -704,7 +733,10 @@
     "partyAddress": "Address",
     "partyRep": "Representative",
     "partyContact": "Contact person",
-    "optional": "Optional"
+    "optional": "Optional",
+    "salesClosedTitle": "Subscriptions are not open yet",
+    "salesClosedBody": "Your account is registered. Please wait for us to grant viewing; once granted you can watch right away in the library.",
+    "salesClosedBack": "Go to My page"
   },
   "faq": {
     "title": "Frequently asked questions",

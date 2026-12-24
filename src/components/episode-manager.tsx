@@ -61,6 +61,9 @@ export function EpisodeManager({ live }: { live: LiveAdmin }) {
       <div className="rounded-2xl border border-navy-900/10 bg-white p-6">
         <h2 className="text-lg font-bold">{t("epTitle")}</h2>
         <p className="mt-1 text-sm text-navy-900/70">{t("epLead")}</p>
+        <p className={clsx("mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold", live.streamOn ? "bg-leaf/10 text-leaf" : "bg-sky-100 text-navy-900/75")}>
+          {live.streamOn ? t("storeStream") : t("storeSupabase")}
+        </p>
         {!live.episodesReady && (
           <p role="alert" className="mt-4 flex gap-2 rounded-xl bg-sun-100 px-4 py-3 text-sm text-navy-900">
             <AlertTriangle size={18} className="mt-0.5 shrink-0 text-sun-700" aria-hidden />
@@ -91,6 +94,7 @@ export function EpisodeManager({ live }: { live: LiveAdmin }) {
           video={placed.get(`${slot.chapter.id}:${slot.episodeNo}`) ?? null}
           characters={characters}
           canEdit={canEdit}
+          streamOn={live.streamOn}
           onClose={() => setSlot(null)}
         />
       )}
@@ -266,7 +270,21 @@ function RenameForm({ chapter, onDone }: { chapter: Chapter; onDone: () => void 
   );
 }
 
-function EpisodeDialog({ slot, video, characters, canEdit, onClose }: { slot: Slot; video: Video | null; characters: string[]; canEdit: boolean; onClose: () => void }) {
+function EpisodeDialog({
+  slot,
+  video,
+  characters,
+  canEdit,
+  streamOn,
+  onClose,
+}: {
+  slot: Slot;
+  video: Video | null;
+  characters: string[];
+  canEdit: boolean;
+  streamOn: boolean;
+  onClose: () => void;
+}) {
   const t = useTranslations("admin");
   const locale = useLocale();
   const router = useRouter();
@@ -292,14 +310,23 @@ function EpisodeDialog({ slot, video, characters, canEdit, onClose }: { slot: Sl
     setMsg(null);
     if (hasFile) {
       setBusy("uploading");
-      const ticket = await createVideoUploadAction({ type: file.type, size: file.size });
+      const ticket = await createVideoUploadAction({ type: file.type, size: file.size, name: file.name });
       if ("error" in ticket) {
         setBusy("idle");
         return setMsg({ ok: false, text: t(ERR[ticket.error ?? ""] ?? "errGeneric") });
       }
-      const { createClient } = await import("@/lib/supabase/browser");
-      const { error } = await createClient().storage.from("videos").uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
-      if (error) {
+      let uploaded = false;
+      if (ticket.kind === "stream") {
+        // Cloudflare Stream: the file goes straight from this browser to Cloudflare.
+        const body = new FormData();
+        body.append("file", file);
+        uploaded = await fetch(ticket.uploadURL, { method: "POST", body }).then((r) => r.ok, () => false);
+      } else {
+        const { createClient } = await import("@/lib/supabase/browser");
+        const { error } = await createClient().storage.from("videos").uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+        uploaded = !error;
+      }
+      if (!uploaded) {
         setBusy("idle");
         return setMsg({ ok: false, text: t("videoUploadFailed") });
       }
@@ -368,7 +395,7 @@ function EpisodeDialog({ slot, video, characters, canEdit, onClose }: { slot: Sl
           <div>
             <label htmlFor="ep-file" className="text-sm font-medium">{v ? t("epReplaceFile") : `${t("videoFile")} *`}</label>
             <input id="ep-file" name="file" type="file" accept="video/mp4,video/webm,video/quicktime" className="mt-2 block w-full text-sm file:mr-4 file:min-h-11 file:rounded-lg file:border-0 file:bg-navy-900 file:px-4 file:font-semibold file:text-white" />
-            <p className="mt-1 text-xs text-navy-900/65">{t("videoFileHint")}</p>
+            <p className="mt-1 text-xs text-navy-900/65">{streamOn ? t("videoFileHintStream") : t("videoFileHint")}</p>
           </div>
           <div>
             <label htmlFor="ep-thumb" className="text-sm font-medium">{v ? t("thumbChange") : t("thumbField")}</label>

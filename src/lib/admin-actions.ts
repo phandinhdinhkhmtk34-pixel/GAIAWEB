@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { routing } from "@/i18n/routing";
 import { getViewer, type AdminRole } from "./auth";
+import { STREAM_MAX_BYTES, createStreamUpload, deleteStreamVideo, isStreamPath, streamEnabled, streamUploaded } from "./stream";
+import { sendEmail } from "./email";
+import { siteUrl } from "./supabase/config";
 import { createAdminClient, hasServiceRole } from "./supabase/admin";
 import { addPeriod } from "./billing";
 
@@ -105,16 +108,31 @@ const VIDEO_TYPES: Record<string, string> = { "video/mp4": "mp4", "video/webm": 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 /** Step 1 of an upload: a one-time URL the browser uploads the file to directly (files never pass through Vercel). */
-export async function createVideoUploadAction(input: { type: string; size: number }) {
+export async function createVideoUploadAction(input: { type: string; size: number; name?: string }) {
   const me = await requireRole(["super", "editor"]);
   if (!me) return { error: "forbidden" as const };
   const ext = VIDEO_TYPES[input.type];
   if (!ext) return { error: "videoType" as const };
+  // Cloudflare Stream when it is set up (protected playback); otherwise Supabase Storage.
+  if (streamEnabled) {
+    if (!(input.size > 0) || input.size > STREAM_MAX_BYTES) return { error: "videoSizeStream" as const };
+    const up = await createStreamUpload(String(input.name ?? "").slice(0, 120));
+    if (!up) return { error: "generic" as const };
+    return { kind: "stream" as const, path: up.path, uploadURL: up.uploadURL };
+  }
   if (!(input.size > 0) || input.size > MAX_VIDEO_BYTES) return { error: "videoSize" as const };
   const path = `${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
   const { data, error } = await createAdminClient().storage.from("videos").createSignedUploadUrl(path);
   if (error || !data) return { error: "generic" as const };
-  return { path: data.path, token: data.token };
+  return { kind: "storage" as const, path: data.path, token: data.token };
+}
+
+/** Remove video files wherever they are stored (Cloudflare Stream or Supabase Storage). */
+async function removeVideoFiles(db: ReturnType<typeof createAdminClient>, paths: (string | null | undefined)[]) {
+  const list = paths.filter((p): p is string => Boolean(p));
+  await Promise.all(list.filter(isStreamPath).map(deleteStreamVideo));
+  const stored = list.filter((p) => !isStreamPath(p));
+  if (stored.length) await db.storage.from("videos").remove(stored);
 }
 
 const LOCALES_FOR_TEXT = ["ja", "vi", "en"] as const;
@@ -144,7 +162,7 @@ export async function deleteVideoAction(fd: FormData) {
   if (v.thumbnail_path) await db.storage.from("thumbnails").remove([v.thumbnail_path]);
   await db.from("translations").delete().eq("entity_type", "video").eq("entity_id", id);
   await db.from("videos").delete().eq("id", id);
-  if (v.storage_path) await db.storage.from("videos").remove([v.storage_path]);
+  await removeVideoFiles(db, [v.storage_path]);
   await db.from("audit_log").insert({ actor_id: me.id, action: "delete_video", target: id });
   revalidatePath(`/${localeOf(fd)}/admin`);
   revalidatePath(`/${localeOf(fd)}/library`);
@@ -164,6 +182,7 @@ function revalidateVideos(fd: FormData) {
 }
 
 async function fileUploaded(db: ReturnType<typeof createAdminClient>, path: string) {
+  if (isStreamPath(path)) return streamUploaded(path);
   if (!VIDEO_PATH.test(path)) return false;
   const [folder, name] = path.split("/");
   const { data } = await db.storage.from("videos").list(folder, { search: name });
@@ -228,7 +247,7 @@ export async function saveEpisodeAction(_: AdminActionState, fd: FormData): Prom
     if (thumbnailPath) patch.thumbnail_path = thumbnailPath;
     const { error } = await db.from("videos").update(patch).eq("id", id);
     if (error) return { error: "generic" };
-    if (newPath && old.storage_path && old.storage_path !== newPath) await db.storage.from("videos").remove([old.storage_path]);
+    if (newPath && old.storage_path && old.storage_path !== newPath) await removeVideoFiles(db, [old.storage_path]);
     if (thumbnailPath && old.thumbnail_path && old.thumbnail_path !== thumbnailPath) await db.storage.from("thumbnails").remove([old.thumbnail_path]);
   }
 
@@ -293,9 +312,8 @@ export async function deleteUnassignedVideosAction(_: AdminActionState, fd: Form
   await db.from("translations").delete().eq("entity_type", "video").in("entity_id", ids);
   const { error: delErr } = await db.from("videos").delete().in("id", ids);
   if (delErr) return { error: "generic" };
-  const files = list.map((v) => v.storage_path).filter((x): x is string => Boolean(x));
   const thumbs = list.map((v) => v.thumbnail_path).filter((x): x is string => Boolean(x));
-  if (files.length) await db.storage.from("videos").remove(files);
+  await removeVideoFiles(db, list.map((v) => v.storage_path));
   if (thumbs.length) await db.storage.from("thumbnails").remove(thumbs);
   await db.from("audit_log").insert({ actor_id: me.id, action: "delete_video", target: `${list.length} test videos` });
   revalidateVideos(fd);
@@ -450,6 +468,11 @@ export async function publishSiteAction(input: { content: unknown; locale: strin
     cur("annual")?.base_price_jpy !== content.prices.baseAnnual ||
     cur("annual")?.seat_price_jpy !== content.prices.seatAnnual;
   if (priceChanged && me.adminRole !== "super") return { error: "pricesSuperOnly" as const };
+  // Opening or pausing sales is a Super admin decision too: editors keep whatever is live.
+  if (me.adminRole !== "super") {
+    const { data: live } = await db.from("site_content").select("published").eq("key", "site").eq("locale", "*").maybeSingle();
+    content.salesOpen = normalizeSiteContent(live?.published).salesOpen;
+  }
 
   const { error } = await db.from("site_content").upsert(
     { key: "site", locale: "*", draft: content, published: content, published_at: new Date().toISOString(), updated_by: me.id },
@@ -481,6 +504,37 @@ export async function setOrgSuspendedAction(fd: FormData) {
   const { data: org } = await db.from("organizations").select("name").eq("id", orgId).maybeSingle();
   await db.from("audit_log").insert({ actor_id: me.id, action: on ? "suspend_org" : "resume_org", target: org?.name ?? orgId });
   revalidatePath(`/${localeOf(fd)}/admin`);
+}
+
+/**
+ * Before sales open: a Super admin grants (or withdraws) viewing for an account by hand.
+ * Returns an error code when migration 0015 has not been run yet.
+ */
+export async function setAccessGrantAction(_: AdminActionState, fd: FormData): Promise<AdminActionState> {
+  const me = await requireSuper();
+  if (!me) return { error: "forbidden" };
+  const orgId = String(fd.get("orgId") ?? "");
+  const grant = fd.get("grant") === "1";
+  const db = createAdminClient();
+  const { error } = await db
+    .from("organizations")
+    .update(grant ? { access_granted_at: new Date().toISOString(), access_granted_by: me.id } : { access_granted_at: null, access_granted_by: null })
+    .eq("id", orgId);
+  if (error) return { error: missingColumn(error) ? "needsSqlAccess" : "generic" };
+  const { data: org } = await db.from("organizations").select("name").eq("id", orgId).maybeSingle();
+  await db.from("audit_log").insert({ actor_id: me.id, action: grant ? "grant_access" : "revoke_access", target: org?.name ?? orgId });
+  if (grant) {
+    // Let the account's manager know they can start watching.
+    const { data: owner } = await db.from("profiles").select("email, locale").eq("org_id", orgId).eq("member_role", "owner").maybeSingle();
+    if (owner?.email) {
+      await sendEmail(owner.email, "【GAIA LAB】動画の視聴が可能になりました", [
+        "GAIA LAB にご登録いただきありがとうございます。",
+        "運営の確認が完了し、すべての研修動画をご覧いただけるようになりました。",
+      ], { href: `${siteUrl()}/${owner.locale || "ja"}/library`, label: "動画ライブラリを開く" });
+    }
+  }
+  revalidatePath(`/${localeOf(fd)}/admin`);
+  return { ok: grant ? "accessGranted" : "accessRevoked" };
 }
 
 /** Delete an organization and its accounts — only if it never paid (payment records must be kept). */

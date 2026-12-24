@@ -8,6 +8,7 @@ import { createAdminClient } from "./supabase/admin";
 import { siteUrl } from "./supabase/config";
 import { ADMIN_NOTIFY, sendEmail } from "./email";
 import { partyFromForm, recordAgreement } from "./agreements";
+import { loadPublishedSiteContent } from "./site-content-server";
 import {
   currentSubscription,
   getStripe,
@@ -32,6 +33,11 @@ const intIn = (v: FormDataEntryValue | null, min: number, max: number) => {
 };
 
 /** Only the organization's manager buys or changes the plan. */
+/** While sales are paused (サイト編集 → 販売受付), nobody can start a new order. */
+async function salesClosed() {
+  return !(await loadPublishedSiteContent()).salesOpen;
+}
+
 async function requireOwner() {
   const v = await getViewer();
   if (!v || v.memberRole !== "owner") return null;
@@ -43,6 +49,7 @@ async function requireOwner() {
 export async function startCardCheckoutAction(_: BillingState, fd: FormData): Promise<BillingState> {
   const me = await requireOwner();
   if (!me) return { error: "notOwner" };
+  if (await salesClosed()) return { error: "salesClosed" };
   const stripe = getStripe();
   if (!stripe) return { error: "cardDisabled" };
   const locale = localeOf(fd);
@@ -104,6 +111,7 @@ export async function startCardCheckoutAction(_: BillingState, fd: FormData): Pr
 export async function createBankOrderAction(_: BillingState, fd: FormData): Promise<BillingState> {
   const me = await requireOwner();
   if (!me) return { error: "notOwner" };
+  if (await salesClosed()) return { error: "salesClosed" };
   const locale = localeOf(fd);
   const mode = String(fd.get("mode") ?? "new");
   const db = createAdminClient();
@@ -200,6 +208,7 @@ export async function cancelBankOrderAction(fd: FormData) {
 export async function addSeatsCardAction(_: BillingState, fd: FormData): Promise<BillingState> {
   const me = await requireOwner();
   if (!me) return { error: "notOwner" };
+  if (await salesClosed()) return { error: "salesClosed" };
   const stripe = getStripe();
   if (!stripe) return { error: "cardDisabled" };
   const added = intIn(fd.get("added"), 1, 500);

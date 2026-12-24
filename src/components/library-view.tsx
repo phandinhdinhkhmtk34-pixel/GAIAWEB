@@ -9,6 +9,7 @@ import { localeNames, locales, type Locale } from "@/i18n/routing";
 import { categories as demoCategories, videos as demoVideos, pick } from "@/lib/demo-data";
 import { VideoThumb } from "./video-thumb";
 import { responsive } from "@/lib/img";
+import { useSite } from "./site-context";
 
 /** One video as the library shows it, whether it comes from demo data or the database. */
 export interface LibItem {
@@ -70,6 +71,7 @@ export function LibraryView({ live, initialCategory, initialOpen }: { live?: Lib
   const t = useTranslations("library");
   const tc = useTranslations("common");
   const locale = useLocale();
+  const salesOpen = useSite().salesOpen;
 
   const items = useMemo(() => live?.items ?? demoItems(locale), [live, locale]);
   const cats = useMemo(
@@ -155,10 +157,12 @@ export function LibraryView({ live, initialCategory, initialOpen }: { live?: Lib
         <div className="border-b border-sun-400/30 bg-sun-400/10">
           <p className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm text-sun-200 sm:px-6 lg:px-8">
             <Lock size={15} aria-hidden />
-            {live.signedIn ? t("bannerNoPlan") : t("bannerSignIn")}
-            <Link href={live.signedIn ? "/#pricing" : "/login"} className="font-semibold text-sun-300 underline-offset-4 hover:underline">
-              {live.signedIn ? t("lockedCta") : tc("signIn")}
-            </Link>
+            {live.signedIn ? (salesOpen ? t("bannerNoPlan") : t("bannerAwaiting")) : t("bannerSignIn")}
+            {(salesOpen || !live.signedIn) && (
+              <Link href={live.signedIn ? "/#pricing" : "/login"} className="font-semibold text-sun-300 underline-offset-4 hover:underline">
+                {live.signedIn ? t("lockedCta") : tc("signIn")}
+              </Link>
+            )}
           </p>
         </div>
       )}
@@ -344,6 +348,7 @@ function PlayerDialog(props: {
   const { v, canWatch, live } = props;
   const t = useTranslations("library");
   const tc = useTranslations("common");
+  const salesOpen = useSite().salesOpen;
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -377,11 +382,13 @@ function PlayerDialog(props: {
                 <>
                   <Lock size={36} className="text-sun-300" aria-hidden />
                   <p className="font-serif text-2xl font-bold">{t("lockedTitle")}</p>
-                  <p className="max-w-md text-sm text-white/75">{live && !live.signedIn ? t("lockedSignIn") : t("lockedBody")}</p>
-                  <Link href={live && !live.signedIn ? "/login" : "/#pricing"} className="btn-3d mt-2">
-                    {live && !live.signedIn ? <LogIn size={18} aria-hidden /> : null}
-                    {live && !live.signedIn ? tc("signIn") : t("lockedCta")}
-                  </Link>
+                  <p className="max-w-md text-sm text-white/75">{live && !live.signedIn ? t("lockedSignIn") : salesOpen ? t("lockedBody") : t("lockedAwaiting")}</p>
+                  {(salesOpen || (live && !live.signedIn)) && (
+                    <Link href={live && !live.signedIn ? "/login" : "/#pricing"} className="btn-3d mt-2">
+                      {live && !live.signedIn ? <LogIn size={18} aria-hidden /> : null}
+                      {live && !live.signedIn ? tc("signIn") : t("lockedCta")}
+                    </Link>
+                  )}
                 </>
               )}
             </div>
@@ -433,9 +440,10 @@ function PlayerDialog(props: {
 /** Fetches a short-lived playback link from the server, plays it, and saves progress every 10 seconds. */
 function RealPlayer({ videoId, durationSeconds, startPercent }: { videoId: string; durationSeconds: number; startPercent?: number }) {
   const t = useTranslations("library");
-  const [src, setSrc] = useState<string | null>(null);
+  const [media, setMedia] = useState<{ url: string; hls: boolean; mark: string } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const lastSaved = useRef(0);
   const retried = useRef(false);
 
@@ -444,14 +452,45 @@ function RealPlayer({ videoId, durationSeconds, startPercent }: { videoId: strin
     const res = await fetch(`/api/videos/${videoId}/play`, { cache: "no-store" });
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { error?: string };
-      return setFailed(body.error === "locked" ? "playLocked" : "playError");
+      return setFailed(body.error === "locked" ? "playLocked" : body.error === "processing" ? "playProcessing" : "playError");
     }
-    setSrc(((await res.json()) as { url: string }).url);
+    const body = (await res.json()) as { url: string; hls?: boolean; mark?: string };
+    setMedia({ url: body.url, hls: Boolean(body.hls), mark: body.mark ?? "" });
   }, [videoId]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // Cloudflare Stream sends HLS: Safari plays it natively, other browsers through hls.js.
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || !media) return;
+    if (!media.hls || el.canPlayType("application/vnd.apple.mpegurl")) {
+      el.src = media.url;
+      return;
+    }
+    let destroyed = false;
+    let hls: { destroy(): void } | null = null;
+    import("hls.js").then(({ default: Hls }) => {
+      if (destroyed) return;
+      if (!Hls.isSupported()) return setFailed("playError");
+      const h = new Hls();
+      hls = h;
+      h.on(Hls.Events.ERROR, (_e, d) => {
+        if (!d.fatal) return;
+        if (retried.current) return setFailed("playError");
+        retried.current = true;
+        load();
+      });
+      h.loadSource(media.url);
+      h.attachMedia(el);
+    });
+    return () => {
+      destroyed = true;
+      hls?.destroy();
+    };
+  }, [media, load]);
 
   const save = useCallback(
     async (force = false) => {
@@ -466,6 +505,15 @@ function RealPlayer({ videoId, durationSeconds, startPercent }: { videoId: strin
     [videoId],
   );
 
+  // Full screen on the frame (not the bare video) so the watermark stays visible.
+  const fullscreen = () => {
+    const box = boxRef.current;
+    if (!box) return;
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (box.requestFullscreen) box.requestFullscreen();
+    else (videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null)?.webkitEnterFullscreen?.();
+  };
+
   if (failed) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
@@ -474,7 +522,7 @@ function RealPlayer({ videoId, durationSeconds, startPercent }: { videoId: strin
       </div>
     );
   }
-  if (!src) {
+  if (!media) {
     return (
       <div className="flex h-full items-center justify-center">
         <Loader2 className="animate-spin text-sun-300" size={32} aria-label={t("loading")} />
@@ -482,32 +530,61 @@ function RealPlayer({ videoId, durationSeconds, startPercent }: { videoId: strin
     );
   }
   return (
-    <video
-      ref={videoRef}
-      src={src}
-      controls
-      autoPlay
-      playsInline
-      controlsList="nodownload"
-      onContextMenu={(e) => e.preventDefault()}
-      className="h-full w-full"
-      onLoadedMetadata={async (e) => {
-        const el = e.currentTarget;
-        if (startPercent && startPercent < 95 && Number.isFinite(el.duration)) el.currentTime = (el.duration * startPercent) / 100;
-        if (durationSeconds === 0 && Number.isFinite(el.duration)) {
-          const { createClient } = await import("@/lib/supabase/browser");
-          await createClient().rpc("set_video_duration", { p_video: videoId, p_duration: Math.round(el.duration) });
-        }
-      }}
-      onTimeUpdate={() => save()}
-      onPause={() => save(true)}
-      onEnded={() => save(true)}
-      // A link can expire during a long session: fetch a fresh one once, then show the error.
-      onError={() => {
-        if (retried.current) return setFailed("playError");
-        retried.current = true;
-        load();
-      }}
-    />
+    <div ref={boxRef} className="relative h-full w-full bg-black select-none" onContextMenu={(e) => e.preventDefault()}>
+      <video
+        ref={videoRef}
+        controls
+        autoPlay
+        playsInline
+        disablePictureInPicture
+        controlsList="nodownload nofullscreen noremoteplayback"
+        className="h-full w-full"
+        onLoadedMetadata={async (e) => {
+          const el = e.currentTarget;
+          if (startPercent && startPercent < 95 && Number.isFinite(el.duration)) el.currentTime = (el.duration * startPercent) / 100;
+          if (durationSeconds === 0 && Number.isFinite(el.duration)) {
+            const { createClient } = await import("@/lib/supabase/browser");
+            await createClient().rpc("set_video_duration", { p_video: videoId, p_duration: Math.round(el.duration) });
+          }
+        }}
+        onTimeUpdate={() => save()}
+        onPause={() => save(true)}
+        onEnded={() => save(true)}
+        // A link can expire during a long session: fetch a fresh one once, then show the error.
+        onError={() => {
+          if (media.hls && !videoRef.current?.canPlayType("application/vnd.apple.mpegurl")) return; // hls.js reports its own errors
+          if (retried.current) return setFailed("playError");
+          retried.current = true;
+          load();
+        }}
+      />
+      {media.mark && <Watermark text={media.mark} />}
+      <button
+        type="button"
+        onClick={fullscreen}
+        aria-label={t("fullscreen")}
+        className="absolute top-2 right-2 rounded-lg bg-black/50 px-2.5 py-1.5 text-xs font-semibold text-white/90 hover:bg-black/70"
+      >
+        {t("fullscreen")}
+      </button>
+    </div>
+  );
+}
+
+/** Who is watching, drifting slowly over the picture: discourages screen recording and sharing. */
+function Watermark({ text }: { text: string }) {
+  const [pos, setPos] = useState({ x: 8, y: 12 });
+  useEffect(() => {
+    const id = setInterval(() => setPos({ x: 4 + Math.random() * 52, y: 8 + Math.random() * 70 }), 7000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute text-xs font-semibold whitespace-nowrap text-white/35 transition-all duration-[3000ms] ease-in-out sm:text-sm"
+      style={{ left: `${pos.x}%`, top: `${pos.y}%`, textShadow: "0 1px 2px rgb(0 0 0 / 0.5)" }}
+    >
+      {text}
+    </span>
   );
 }

@@ -41,6 +41,15 @@ Supabase (Auth + Postgres + Storage), Stripe (chưa bật khoá), Vercel.
 - Nội dung: 5 chương × 20 tập, mỗi tập ~90 giây (slug `ch1`…`ch5`).
 - Thanh toán: thẻ (Stripe, tự gia hạn) hoặc chuyển khoản (admin bấm 入金を確認). Huỷ: dùng tới hết kỳ.
 - Đồng ý điều khoản lúc đăng ký; ký hợp đồng (có số `GL-C-YYYY-NNNNN`) lúc thanh toán.
+- **Chưa mở bán** (công tắc 販売受付 trong サイト編集, mặc định tắt): ai cũng đăng ký được, nút bảng giá thành
+  「無料で会員登録」, không thanh toán được; Super Admin bấm 「視聴を許可」 ở mục 会員 để cho xem (cột
+  `organizations.access_granted_at`, hàm `can_watch`). Bật 販売受付 khi bắt đầu bán.
+
+## Video
+- Có Cloudflare Stream (Vercel env `CF_ACCOUNT_ID`, `CF_STREAM_TOKEN`) thì video mới tải lên Stream
+  (`storage_path = "cf:<uid>"`, link ký 1 giờ, không tải về), không có thì Supabase Storage (50 MB). Code: `src/lib/stream.ts`,
+  `/api/videos/[id]/play`. Trình phát có chữ chìm (email + tên công ty). Hướng dẫn: `docs/CLOUDFLARE_STREAM_SETUP.md`.
+- Email: Resend (`RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_NOTIFY_EMAIL`) — hướng dẫn `docs/EMAIL_SETUP.md`.
 
 ## Supabase bị tạm dừng
 Gói miễn phí tự tạm dừng sau ~1 tuần không hoạt động (tên miền `hsznlblvqodptyugoaok.supabase.co` không còn

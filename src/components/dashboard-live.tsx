@@ -9,6 +9,7 @@ import { inviteEmployeeAction, removeEmployeeAction, updateProfileAction, type A
 import { useState } from "react";
 import { localeNames, locales } from "@/i18n/routing";
 import { formatDate, formatYen } from "@/lib/format";
+import { useSite } from "./site-context";
 
 /** Real account data passed from the server when Supabase is configured. */
 export interface LiveMember {
@@ -20,6 +21,8 @@ export interface LiveMember {
   org: { name: string; kind: "individual" | "company"; seatLimit: number };
   people: { id: string; name: string; email: string; role: "owner" | "employee"; joined: string; pending: boolean }[];
   invitations: { email: string; expires: string }[];
+  /** Viewing granted by a Super admin (before sales open). */
+  granted: boolean;
   plan: { status: "active" | "cancelled"; period: "monthly" | "annual"; end: string; seats: number } | null;
   learning: {
     minutesThisMonth: number;
@@ -164,6 +167,7 @@ export function LiveProfile({ live }: { live: LiveMember }) {
 
 function LivePlanCard({ live }: { live: LiveMember }) {
   const t = useTranslations("dashboard");
+  const salesOpen = useSite().salesOpen;
   const th = useTranslations("home");
   const locale = useLocale();
   const p = live.plan;
@@ -191,6 +195,23 @@ function LivePlanCard({ live }: { live: LiveMember }) {
               <dd className="mt-1 font-semibold">{t("seatsUsed", { used: live.people.length, total: live.org.seatLimit })}</dd>
             </div>
           </dl>
+        </>
+      ) : live.granted ? (
+        <>
+          <p className="relative mt-2 inline-flex items-center gap-2 text-2xl font-bold">
+            <CheckCircle2 className="text-sun-300" size={24} aria-hidden />
+            {t("accessGranted")}
+          </p>
+          <p className="relative mt-3 max-w-lg text-sm text-white/70">{t("accessGrantedBody")}</p>
+          <Link href="/library" className="btn-3d relative mt-6">{t("goLibrary")}</Link>
+        </>
+      ) : !salesOpen ? (
+        <>
+          <p className="relative mt-2 inline-flex items-center gap-2 text-2xl font-bold">
+            <Lock className="text-sun-300" size={22} aria-hidden />
+            {t("accessWaiting")}
+          </p>
+          <p className="relative mt-3 max-w-lg text-sm text-white/70">{t("accessWaitingBody")}</p>
         </>
       ) : (
         <>
@@ -272,10 +293,11 @@ export function LiveBilling({ live }: { live: LiveMember }) {
   const t = useTranslations("dashboard");
   const locale = useLocale();
   const pending = live.payments.find((p) => p.status === "awaiting" && p.method === "bank_transfer");
+  const salesOpen = useSite().salesOpen;
   return (
     <div className="space-y-6">
       <LivePlanCard live={live} />
-      {live.memberRole === "owner" && (
+      {live.memberRole === "owner" && (salesOpen || live.plan) && (
         <div className="flex flex-wrap items-center gap-3">
           <Link href="/checkout" className="btn-3d">{live.plan ? t("managePlan") : t("subscribeNow")}</Link>
           {pending && (

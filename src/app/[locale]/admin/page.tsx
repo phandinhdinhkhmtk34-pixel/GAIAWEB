@@ -7,6 +7,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { AdminView, type LiveAdmin } from "@/components/admin-view";
 import { getViewer } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { streamEnabled } from "@/lib/stream";
 import { createAdminClient, hasServiceRole } from "@/lib/supabase/admin";
 import { loadCatalog } from "@/lib/videos";
 import { loadPrices, planAmount } from "@/lib/billing";
@@ -63,6 +64,7 @@ async function loadLive(locale: string): Promise<LiveAdmin> {
     videos: [],
     categories: [],
     episodesReady: false,
+    streamOn: streamEnabled,
     billing: { pending: [], recent: [], contracts: [], settings: {} },
     site: null,
     inquiries: [],
@@ -77,13 +79,19 @@ async function loadLive(locale: string): Promise<LiveAdmin> {
   const [users, companies, orgs, admins, pendingAdmins, audit, seatsUsed] = await Promise.all([
     db.from("profiles").select("id", { count: "exact", head: true }),
     db.from("organizations").select("id", { count: "exact", head: true }).eq("kind", "company"),
-    db.from("organizations").select("id, name, kind, seat_limit, created_at, suspended_at").order("created_at", { ascending: false }).limit(200),
+    // access_granted_at comes with migration 0015; until then read without it.
+    db
+      .from("organizations")
+      .select("id, name, kind, seat_limit, created_at, suspended_at, access_granted_at")
+      .order("created_at", { ascending: false })
+      .limit(200)
+      .then(async (r) => (r.error ? await db.from("organizations").select("id, name, kind, seat_limit, created_at, suspended_at").order("created_at", { ascending: false }).limit(200) : r)),
     isSuper ? db.from("admins").select("user_id, role") : Promise.resolve({ data: [] }),
     isSuper ? db.from("admin_bootstrap").select("email, role") : Promise.resolve({ data: [] }),
     viewer.adminRole !== "editor"
       ? db.from("audit_log").select("actor_id, action, target, created_at").order("created_at", { ascending: false }).limit(50)
       : Promise.resolve({ data: [] }),
-    db.from("profiles").select("org_id"),
+    db.from("profiles").select("org_id, email, member_role"),
   ]);
   const money = viewer.adminRole !== "editor";
   const [subs, catalog, progress, pays, settings, prices, contractRows] = await Promise.all([
@@ -139,7 +147,11 @@ async function loadLive(locale: string): Promise<LiveAdmin> {
     if (c) viewsByCat.set(c, (viewsByCat.get(c) ?? 0) + 1);
   }
   const usedByOrg = new Map<string, number>();
-  for (const r of (seatsUsed.data ?? []) as { org_id: string }[]) usedByOrg.set(r.org_id, (usedByOrg.get(r.org_id) ?? 0) + 1);
+  const ownerEmail = new Map<string, string>();
+  for (const r of (seatsUsed.data ?? []) as { org_id: string; email: string | null; member_role: string }[]) {
+    usedByOrg.set(r.org_id, (usedByOrg.get(r.org_id) ?? 0) + 1);
+    if (r.member_role === "owner" && r.email && !ownerEmail.has(r.org_id)) ownerEmail.set(r.org_id, r.email);
+  }
 
   const adminRows = (admins.data ?? []) as { user_id: string; role: LiveAdmin["role"] }[];
   const auditRows = (audit.data ?? []) as { actor_id: string | null; action: string; target: string | null; created_at: string }[];
@@ -164,6 +176,8 @@ async function loadLive(locale: string): Promise<LiveAdmin> {
       planEnd: planByOrg.get(o.id)?.current_period_end ?? null,
       planPeriod: planByOrg.get(o.id)?.period ?? null,
       suspended: Boolean(o.suspended_at),
+      granted: Boolean((o as { access_granted_at?: string | null }).access_granted_at),
+      email: ownerEmail.get(o.id) ?? "",
       since: o.created_at,
     })),
     admins: [
@@ -185,6 +199,7 @@ async function loadLive(locale: string): Promise<LiveAdmin> {
       names: Object.fromEntries(catalog.categoryTranslations.filter((r) => r.entity_id === c.id).map((r) => [r.locale, r.title])),
     })),
     episodesReady: catalog.episodesReady,
+    streamOn: streamEnabled,
     site: viewer.adminRole === "accounting" ? null : await loadDraftSiteContent(),
     inquiries: money
       ? (((await db.from("inquiries").select("id, name, email, company, topic, message, status, created_at").order("created_at", { ascending: false }).limit(100)).data ?? []) as {

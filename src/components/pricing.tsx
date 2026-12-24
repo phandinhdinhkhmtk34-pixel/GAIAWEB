@@ -7,6 +7,7 @@ import { Check, Building2 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { quote, DEFAULT_PRICES, type Billing, type PriceConfig } from "@/lib/pricing";
 import { formatYen } from "@/lib/format";
+import { useSite } from "./site-context";
 
 export function Pricing({ prices = DEFAULT_PRICES }: { prices?: PriceConfig }) {
   const t = useTranslations("home");
@@ -16,9 +17,17 @@ export function Pricing({ prices = DEFAULT_PRICES }: { prices?: PriceConfig }) {
   const yen = (n: number) => formatYen(n, locale);
   const monthly = quote(1, "monthly", prices);
   const annual = quote(1, "annual", prices);
+  // Before sales open, the buttons register an account; viewing is then granted by hand.
+  const open = useSite().salesOpen;
 
   return (
     <div>
+      {!open && (
+        <p role="note" className="mb-8 rounded-2xl border border-sun-400/50 bg-sun-100/70 px-5 py-4 text-sm leading-relaxed text-navy-900">
+          <span className="block font-semibold">{t("preLaunchTitle")}</span>
+          {t("preLaunchBody")}
+        </p>
+      )}
       <div className="grid gap-6 lg:grid-cols-3 lg:items-stretch">
         <PlanCard
           billing="monthly"
@@ -28,7 +37,7 @@ export function Pricing({ prices = DEFAULT_PRICES }: { prices?: PriceConfig }) {
           unit={tc("perMonth")}
           seat={t("planSeat", { price: `${yen(monthly.seat)}${tc("perMonth")}` })}
           features={features}
-          cta={t("ctaMonthly")}
+          cta={open ? t("ctaMonthly") : t("ctaRegister")}
           includes={t("planIncludes")}
           tax={tc("taxIncluded")}
         />
@@ -42,7 +51,7 @@ export function Pricing({ prices = DEFAULT_PRICES }: { prices?: PriceConfig }) {
           unit={tc("perYear")}
           seat={t("planSeat", { price: `${yen(annual.seat)}${tc("perYear")}` })}
           features={features}
-          cta={t("ctaAnnual")}
+          cta={open ? t("ctaAnnual") : t("ctaRegister")}
           includes={t("planIncludes")}
           tax={tc("taxIncluded")}
         />
@@ -117,6 +126,7 @@ function Calculator({ prices }: { prices: PriceConfig }) {
   const t = useTranslations("home");
   const tc = useTranslations("common");
   const locale = useLocale();
+  const open = useSite().salesOpen;
   const [users, setUsers] = useState(5);
   const [billing, setBilling] = useState<Billing>("monthly");
   const q = quote(users, billing, prices);
@@ -179,7 +189,7 @@ function Calculator({ prices }: { prices: PriceConfig }) {
           {t("calcBreakdown", { base: yen(q.base), extra: q.extra, seat: yen(q.seat) })}
         </p>
         <Link href={{ pathname: "/signup", query: { plan: billing, seats: users } }} className="btn-3d mt-7 w-full">
-          {t("ctaCalc")}
+          {open ? t("ctaCalc") : t("ctaRegister")}
         </Link>
       </div>
     </div>

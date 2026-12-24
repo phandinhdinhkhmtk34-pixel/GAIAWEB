@@ -14,6 +14,7 @@ import {
   setSeatsAction,
   setInquiryStatusAction,
   setOrgSuspendedAction,
+  setAccessGrantAction,
   deleteOrgAction,
   type AdminActionState,
 } from "@/lib/admin-actions";
@@ -37,6 +38,9 @@ export interface LiveAdmin {
     planEnd: string | null;
     planPeriod: "monthly" | "annual" | null;
     suspended: boolean;
+    /** Viewing granted by hand (before sales open). */
+    granted: boolean;
+    email: string;
   }[];
   videos: {
     id: string;
@@ -56,6 +60,8 @@ export interface LiveAdmin {
   categories: { id: string; name: string; episodeCount: number; names: Record<string, string> }[];
   /** False until migration 0014 (episode slots) has been run. */
   episodesReady: boolean;
+  /** Cloudflare Stream is set up: new uploads go there (protected playback). */
+  streamOn: boolean;
   billing: {
     pending: { id: string; code: string; org: string; amount: number; kind: string; seats: number | null; created: string }[];
     recent: { code: string; org: string; amount: number; method: string; receipt: string | null; date: string }[];
@@ -84,6 +90,8 @@ export const ERR: Record<string, string> = {
   imageType: "imageType",
   imageSize: "imageSize",
   needsSql: "needsSql",
+  needsSqlAccess: "needsSqlAccess",
+  videoSizeStream: "videoSizeStream",
   slotTaken: "slotTaken",
 };
 
@@ -475,6 +483,32 @@ export function LivePayments({ live }: { live: LiveAdmin }) {
 }
 
 /** Suspend / resume and delete controls for one organization (Super admin). */
+/** 視聴許可: grant or withdraw viewing for one account (Super admin). */
+export function AccessControls({ orgId, granted, paid }: { orgId: string; granted: boolean; paid: boolean }) {
+  const t = useTranslations("admin");
+  const locale = useLocale();
+  const [state, action, pending] = useActionState<AdminActionState, FormData>(setAccessGrantAction, undefined);
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-1.5">
+      <input type="hidden" name="locale" value={locale} />
+      <input type="hidden" name="orgId" value={orgId} />
+      <input type="hidden" name="grant" value={granted ? "0" : "1"} />
+      {granted ? (
+        <>
+          <span className="rounded-full bg-leaf/10 px-2.5 py-1 text-xs font-semibold text-leaf">{t("accessOn")}</span>
+          <button type="submit" disabled={pending} className="min-h-9 rounded-lg px-2 text-xs text-navy-900/70 hover:bg-sky-100 disabled:opacity-60">{t("accessRevoke")}</button>
+        </>
+      ) : (
+        <>
+          {!paid && <span className="rounded-full bg-sun-100 px-2.5 py-1 text-xs font-semibold text-sun-700">{t("accessWaiting")}</span>}
+          <button type="submit" disabled={pending} className="min-h-9 rounded-lg bg-navy-900 px-3 text-xs font-semibold text-white hover:bg-navy-700 disabled:opacity-60">{t("accessGrant")}</button>
+        </>
+      )}
+      {state?.error && <span role="alert" className="basis-full text-xs text-seal">{t(ERR[state.error] ?? "errGeneric")}</span>}
+    </form>
+  );
+}
+
 export function OrgControls({ orgId, suspended }: { orgId: string; suspended: boolean }) {
   const t = useTranslations("admin");
   const locale = useLocale();

@@ -126,7 +126,10 @@
     ],
     "categoriesLead": "社会人の基本から経営まで、5つの章・全100話で体系的に学べます。",
     "chapterNo": "第{n}章",
-    "chapterEpisodes": "全{count}話"
+    "chapterEpisodes": "全{count}話",
+    "preLaunchTitle": "現在、先行会員を受付中です",
+    "preLaunchBody": "まずは無料で会員登録をしてください。運営が確認後、順次動画をご覧いただけるようにします。お申し込み（お支払い）の開始は、改めてお知らせします。",
+    "ctaRegister": "無料で会員登録"
   },
   "library": {
     "title": "動画ライブラリ",
@@ -164,7 +167,11 @@
     "playError": "動画を読み込めませんでした。",
     "retry": "もう一度読み込む",
     "loading": "読み込み中",
-    "episodeNo": "第{n}話"
+    "episodeNo": "第{n}話",
+    "bannerAwaiting": "会員登録ありがとうございます。運営の許可後に動画をご覧いただけます。",
+    "lockedAwaiting": "運営が確認後、視聴できるようになります。しばらくお待ちください。",
+    "playProcessing": "この動画は現在処理中です。数分後にもう一度お試しください。",
+    "fullscreen": "全画面"
   },
   "dashboard": {
     "title": "マイページ",
@@ -266,7 +273,12 @@
     "viewContract": "契約書を見る",
     "contractMonthly": "月額プラン",
     "contractAnnual": "年額プラン",
-    "contractSeats": "{count} アカウント"
+    "contractSeats": "{count} アカウント",
+    "accessGranted": "視聴できます",
+    "accessGrantedBody": "運営により視聴が許可されています。すべての動画をご覧いただけます。",
+    "goLibrary": "動画ライブラリへ",
+    "accessWaiting": "視聴の許可待ち",
+    "accessWaitingBody": "会員登録ありがとうございます。運営が確認後、動画をご覧いただけるようになります。"
   },
   "admin": {
     "title": "管理センター",
@@ -537,7 +549,23 @@
     "testVideosConfirm": "本当に {count} 本を削除する",
     "testVideosDeleted": "テスト動画を削除しました。",
     "testVideosNone": "削除するテスト動画はありません。",
-    "cmsCharacterAdd": "キャラクターを追加"
+    "cmsCharacterAdd": "キャラクターを追加",
+    "accessColumn": "視聴許可",
+    "accessOn": "許可済み",
+    "accessGrant": "視聴を許可",
+    "accessRevoke": "取り消す",
+    "accessWaiting": "承認待ち",
+    "needsSqlAccess": "視聴許可を使うには、先にSQL 0015 を実行してください。",
+    "salesTitle": "販売受付",
+    "salesHint": "オフの間は、誰でも会員登録できますが、動画を見られるのは「会員」画面で「視聴を許可」した人だけです。お支払い画面は表示されません。",
+    "salesOn": "販売受付中（お支払いで自動的に視聴可能）",
+    "salesOff": "販売前（管理者が許可した人だけ視聴可能）",
+    "salesOnBody": "料金プランのボタンからお申し込み・お支払いができます。",
+    "salesOffBody": "料金プランのボタンは「無料で会員登録」になり、お支払いはできません。",
+    "videoSizeStream": "ファイルは 200 MB までです。",
+    "storeStream": "動画の保存先：Cloudflare Stream（保護あり・200 MB まで）",
+    "storeSupabase": "動画の保存先：Supabase（仮・50 MB まで）。Cloudflare Stream を設定すると自動で切り替わります。",
+    "videoFileHintStream": "MP4 推奨・200 MB まで。アップ後、再生できるまで数分かかります。"
   },
   "auth": {
     "notConfigured": "ログイン機能はまだ設定されていません（プロトタイプ表示中）。",
@@ -687,7 +715,8 @@
       "forbidden": "この操作の権限がありません。",
       "notPending": "この注文はすでに処理されています。",
       "agreeRequired": "お申し込みには、利用規約への同意が必要です。",
-      "partyRequired": "契約者情報（名称・住所・ご担当者名）を入力してください。"
+      "partyRequired": "契約者情報（名称・住所・ご担当者名）を入力してください。",
+      "salesClosed": "現在、お申し込みの受付前です。"
     },
     "bankCancel": "解約する（期間の終わりまで利用可）",
     "bankResume": "解約を取り消す",
@@ -704,7 +733,10 @@
     "partyAddress": "住所",
     "partyRep": "代表者名",
     "partyContact": "ご担当者名",
-    "optional": "任意"
+    "optional": "任意",
+    "salesClosedTitle": "現在、お申し込みの受付前です",
+    "salesClosedBody": "会員登録は完了しています。動画の視聴は、運営からの許可をお待ちください。許可されると、すぐに動画ライブラリでご覧いただけます。",
+    "salesClosedBack": "マイページへ"
   },
   "faq": {
     "title": "よくある質問",

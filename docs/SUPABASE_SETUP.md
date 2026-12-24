@@ -19,8 +19,9 @@ Tên các nút trên Supabase/Vercel có thể khác đôi chút theo phiên b�
    [`0011_agreements.sql`](../supabase/migrations/0011_agreements.sql)
    [`0012_contracts.sql`](../supabase/migrations/0012_contracts.sql)
    [`0013_chapters.sql`](../supabase/migrations/0013_chapters.sql)
-   và [`0014_episodes.sql`](../supabase/migrations/0014_episodes.sql) (ô 第N章・第M話 cho video).
-   Chạy đúng thứ tự 0001 → 0014.
+   , [`0014_episodes.sql`](../supabase/migrations/0014_episodes.sql) (ô 第N章・第M話 cho video)
+   và [`0015_manual_access.sql`](../supabase/migrations/0015_manual_access.sql) (admin cấp quyền xem bằng tay khi chưa mở bán).
+   Chạy đúng thứ tự 0001 → 0015.
 
 ## 2. Địa chỉ web
 **Authentication → URL Configuration**

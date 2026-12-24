@@ -126,7 +126,10 @@
     ],
     "categoriesLead": "Từ nền tảng của người đi làm tới quản trị doanh nghiệp: 5 chương, 100 tập, học có hệ thống.",
     "chapterNo": "Chương {n}",
-    "chapterEpisodes": "{count} tập"
+    "chapterEpisodes": "{count} tập",
+    "preLaunchTitle": "Đang nhận đăng ký thành viên sớm",
+    "preLaunchBody": "Hãy đăng ký tài khoản miễn phí. Sau khi ban quản lý xác nhận, bạn sẽ được mở quyền xem video. Thời điểm bắt đầu bán sẽ được thông báo sau.",
+    "ctaRegister": "Đăng ký miễn phí"
   },
   "library": {
     "title": "Thư viện video",
@@ -164,7 +167,11 @@
     "playError": "Không tải được video.",
     "retry": "Tải lại",
     "loading": "Đang tải",
-    "episodeNo": "Tập {n}"
+    "episodeNo": "Tập {n}",
+    "bannerAwaiting": "Cảm ơn bạn đã đăng ký. Bạn sẽ xem được video sau khi ban quản lý cấp quyền.",
+    "lockedAwaiting": "Bạn sẽ xem được sau khi ban quản lý xác nhận. Vui lòng chờ.",
+    "playProcessing": "Video đang được xử lý. Vui lòng thử lại sau vài phút.",
+    "fullscreen": "Toàn màn hình"
   },
   "dashboard": {
     "title": "Trang cá nhân",
@@ -266,7 +273,12 @@
     "viewContract": "Xem hợp đồng",
     "contractMonthly": "Gói tháng",
     "contractAnnual": "Gói năm",
-    "contractSeats": "{count} tài khoản"
+    "contractSeats": "{count} tài khoản",
+    "accessGranted": "Đã được xem",
+    "accessGrantedBody": "Ban quản lý đã cấp quyền. Bạn xem được tất cả video.",
+    "goLibrary": "Đến thư viện video",
+    "accessWaiting": "Đang chờ cấp quyền xem",
+    "accessWaitingBody": "Cảm ơn bạn đã đăng ký. Sau khi ban quản lý xác nhận, bạn sẽ xem được video."
   },
   "admin": {
     "title": "Trung tâm quản trị",
@@ -537,7 +549,23 @@
     "testVideosConfirm": "Xác nhận xoá {count} video",
     "testVideosDeleted": "Đã xoá video thử.",
     "testVideosNone": "Không có video thử nào để xoá.",
-    "cmsCharacterAdd": "Thêm nhân vật"
+    "cmsCharacterAdd": "Thêm nhân vật",
+    "accessColumn": "Quyền xem",
+    "accessOn": "Đã cấp",
+    "accessGrant": "Cấp quyền xem",
+    "accessRevoke": "Thu hồi",
+    "accessWaiting": "Chờ duyệt",
+    "needsSqlAccess": "Hãy chạy SQL 0015 trước để dùng chức năng cấp quyền xem.",
+    "salesTitle": "Mở bán",
+    "salesHint": "Khi tắt: ai cũng đăng ký được, nhưng chỉ người được bấm 「Cấp quyền xem」 trong mục Khách hàng mới xem được video. Không hiện trang thanh toán.",
+    "salesOn": "Đang mở bán (trả tiền là tự động xem được)",
+    "salesOff": "Chưa mở bán (chỉ người được admin cấp quyền mới xem được)",
+    "salesOnBody": "Nút ở bảng giá dẫn tới đăng ký và thanh toán.",
+    "salesOffBody": "Nút ở bảng giá đổi thành 「Đăng ký miễn phí」, không thanh toán được.",
+    "videoSizeStream": "Tệp tối đa 200 MB.",
+    "storeStream": "Nơi lưu video: Cloudflare Stream (có bảo vệ, tối đa 200 MB)",
+    "storeSupabase": "Nơi lưu video: Supabase (tạm, tối đa 50 MB). Cài Cloudflare Stream là tự chuyển.",
+    "videoFileHintStream": "Nên dùng MP4, tối đa 200 MB. Sau khi tải lên cần vài phút mới xem được."
   },
   "auth": {
     "notConfigured": "Chức năng đăng nhập chưa được cài đặt (đang hiển thị bản prototype).",
@@ -687,7 +715,8 @@
       "forbidden": "Bạn không có quyền làm thao tác này.",
       "notPending": "Đơn này đã được xử lý.",
       "agreeRequired": "Bạn cần đồng ý với Điều khoản sử dụng để đăng ký.",
-      "partyRequired": "Vui lòng nhập thông tin bên ký (tên, địa chỉ, người phụ trách)."
+      "partyRequired": "Vui lòng nhập thông tin bên ký (tên, địa chỉ, người phụ trách).",
+      "salesClosed": "Hiện chưa nhận đăng ký gói."
     },
     "bankCancel": "Huỷ gói (dùng đến hết kỳ)",
     "bankResume": "Huỷ yêu cầu huỷ gói",
@@ -704,7 +733,10 @@
     "partyAddress": "Địa chỉ",
     "partyRep": "Người đại diện",
     "partyContact": "Người phụ trách",
-    "optional": "Không bắt buộc"
+    "optional": "Không bắt buộc",
+    "salesClosedTitle": "Hiện chưa nhận đăng ký gói",
+    "salesClosedBody": "Bạn đã đăng ký tài khoản. Vui lòng chờ ban quản lý cấp quyền xem video. Khi được cấp, bạn xem ngay trong Thư viện.",
+    "salesClosedBack": "Về trang của tôi"
   },
   "faq": {
     "title": "Câu hỏi thường gặp",

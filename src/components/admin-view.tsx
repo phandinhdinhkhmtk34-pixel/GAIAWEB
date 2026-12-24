@@ -14,7 +14,7 @@ import { DEFAULT_PRICES, quote } from "@/lib/pricing";
 import { formatDate, formatDateTime, formatNumber, formatYen } from "@/lib/format";
 import { DemoTag } from "./demo-banner";
 import { SiteEditor } from "./site-editor";
-import { LiveAdmins, LiveInquiries, LivePayments, OrgControls, PlanControls, SeatsEditor, type LiveAdmin } from "./admin-live";
+import { AccessControls, LiveAdmins, LiveInquiries, LivePayments, OrgControls, PlanControls, SeatsEditor, type LiveAdmin } from "./admin-live";
 import { EpisodeManager } from "./episode-manager";
 
 export type { LiveAdmin };
@@ -300,16 +300,17 @@ function Members({ live }: { live?: LiveAdmin }) {
       </div>
       {live && <p className="mb-4 max-w-3xl text-sm text-navy-900/65">{t("seatsHelp")}</p>}
       <div className="-mx-6 overflow-x-auto px-6">
-        <table className="w-full min-w-[620px] text-left text-sm">
+        <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="text-navy-900/70">
             <tr className="border-b border-navy-900/10">
               <th className="py-3 font-medium">{t("customer")}</th>
               <th className="py-3 font-medium">{t("type")}</th>
               <th className="py-3 text-right font-medium">{td("seats")}</th>
               <th className="py-3 font-medium">{td("status")}</th>
+              {live && <th className="py-3 font-medium">{t("accessColumn")}</th>}
+              <th className="py-3 font-medium">{td("date")}</th>
               {live && live.role !== "editor" && <th className="py-3 text-right font-medium">{t("planColumn")}</th>}
               {live && live.role === "super" && <th className="py-3 text-right font-medium">{t("accountColumn")}</th>}
-              <th className="py-3 font-medium">{td("date")}</th>
             </tr>
           </thead>
           <tbody>
@@ -318,6 +319,7 @@ function Members({ live }: { live?: LiveAdmin }) {
                 <td className="py-3.5 font-semibold">
                   {m.name}
                   {live?.members[i]?.suspended && <span className="ml-2 rounded-full bg-seal/10 px-2 py-0.5 text-xs font-semibold text-seal">{t("suspended")}</span>}
+                  {live?.members[i]?.email && <span className="block text-xs font-normal text-navy-900/60">{live.members[i].email}</span>}
                 </td>
                 <td className="py-3.5">{t(m.type === "company" ? "company" : "individual")}</td>
                 <td className="py-3.5 text-right tabular-nums">
@@ -330,6 +332,17 @@ function Members({ live }: { live?: LiveAdmin }) {
                     <span className={clsx("rounded-full px-2.5 py-1 text-xs font-semibold", STATUS_STYLE[m.status])}>{td(m.status)}</span>
                   )}
                 </td>
+                {live && (
+                  <td className="py-3.5">
+                    {live.role === "super" ? (
+                      <AccessControls orgId={live.members[i].id} granted={live.members[i].granted} paid={live.members[i].status === "active" || live.members[i].status === "cancelled"} />
+                    ) : live.members[i].granted ? (
+                      <span className="rounded-full bg-leaf/10 px-2.5 py-1 text-xs font-semibold text-leaf">{t("accessOn")}</span>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                )}
                 <td className="py-3.5 whitespace-nowrap">{formatDate(m.since, locale)}</td>
                 {live && live.role !== "editor" && (
                   <td className="py-3.5">

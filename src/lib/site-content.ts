@@ -46,6 +46,11 @@ export interface SiteContent {
   characters: SiteCharacter[];
   company: { name: string; address: string; email: string; phone: string };
   prices: { baseMonthly: number; seatMonthly: number; baseAnnual: number; seatAnnual: number };
+  /**
+   * Sales open: customers can subscribe and pay. While false the site runs "by approval": anyone can register,
+   * and a Super admin grants viewing by hand (Admin → 会員 → 視聴を許可).
+   */
+  salesOpen: boolean;
   /** Legal pages, written in Japanese (the governing language). Plain text: "## " starts a heading, "| a | b |" a table row. */
   legal: Record<LegalSlug, string>;
 }
@@ -79,6 +84,7 @@ export const emptySiteContent = (): SiteContent => ({
   characters: DEFAULT_CHARACTER_NAMES.map((name, i) => ({ name, imageUrl: DEFAULT_CHARACTER_IMAGES[i], role: {} })),
   company: { name: "", address: "", email: "", phone: "" },
   prices: { baseMonthly: 30000, seatMonthly: 3000, baseAnnual: 300000, seatAnnual: 30000 },
+  salesOpen: false,
   legal: { tokushoho: "", privacy: "", terms: "", contract: "" },
 });
 
@@ -135,6 +141,7 @@ export function normalizeSiteContent(raw: unknown): SiteContent {
       terms: typeof r.legal?.terms === "string" ? r.legal.terms.slice(0, 40000) : "",
       contract: typeof r.legal?.contract === "string" ? r.legal.contract.slice(0, 40000) : "",
     },
+    salesOpen: r.salesOpen === true,
     prices: {
       baseMonthly: num(r.prices?.baseMonthly, d.prices.baseMonthly),
       seatMonthly: num(r.prices?.seatMonthly, d.prices.seatMonthly),

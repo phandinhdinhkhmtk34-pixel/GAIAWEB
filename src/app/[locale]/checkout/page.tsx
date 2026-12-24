@@ -9,6 +9,8 @@ import { lastParty } from "@/lib/agreements";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cardPaymentsEnabled, currentSubscription, loadPrices } from "@/lib/billing";
+import { loadPublishedSiteContent } from "@/lib/site-content-server";
+import { Link } from "@/i18n/navigation";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -31,7 +33,16 @@ export default async function CheckoutPage({
   if (!viewer) redirect(`/${locale}/login?next=/${locale}/checkout`);
 
   let body: React.ReactNode;
-  if (viewer.memberRole !== "owner") {
+  if (!(await loadPublishedSiteContent()).salesOpen) {
+    // Sales paused: registration is open, viewing is granted by hand.
+    body = (
+      <div className="rounded-2xl border border-navy-900/10 bg-white p-6 text-navy-900/80">
+        <p className="font-semibold">{t("salesClosedTitle")}</p>
+        <p className="mt-2 text-sm">{t("salesClosedBody")}</p>
+        <Link href="/dashboard" className="btn-3d mt-5">{t("salesClosedBack")}</Link>
+      </div>
+    );
+  } else if (viewer.memberRole !== "owner") {
     body = <p className="rounded-2xl border border-navy-900/10 bg-white p-6 text-navy-900/75">{t("ownerOnly")}</p>;
   } else {
     const db = createAdminClient();

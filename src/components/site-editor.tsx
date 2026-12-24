@@ -382,6 +382,18 @@ export function SiteEditor({ initial, canEditPrices }: { initial: SiteContent; c
         </div>
       </section>
 
+      <section className={clsx(section, c.salesOpen ? "" : "border-sun-400/60")}>
+        <h2 className="text-lg font-bold">{t("salesTitle")}</h2>
+        <p className="mt-1 max-w-3xl text-sm text-navy-900/70">{t("salesHint")}</p>
+        <label className="mt-4 flex max-w-3xl cursor-pointer items-start gap-3 rounded-xl bg-sky-50 p-4">
+          <input type="checkbox" checked={c.salesOpen} disabled={!canEditPrices} onChange={(e) => update({ salesOpen: e.target.checked })} className="mt-1 h-5 w-5 accent-navy-900" />
+          <span>
+            <span className="block font-semibold">{c.salesOpen ? t("salesOn") : t("salesOff")}</span>
+            <span className="mt-0.5 block text-sm text-navy-900/70">{c.salesOpen ? t("salesOnBody") : t("salesOffBody")}</span>
+          </span>
+        </label>
+      </section>
+
       <section className={section}>
         <h2 className="text-lg font-bold">{t("cmsPrices")}</h2>
         <p className="mt-1 text-sm text-navy-900/70">{canEditPrices ? t("cmsPricesHint") : t("pricesSuperOnly")}</p>

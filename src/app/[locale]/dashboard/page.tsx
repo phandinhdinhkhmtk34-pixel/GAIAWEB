@@ -52,6 +52,15 @@ async function loadLive(locale: string): Promise<LiveMember> {
     // RLS shows payments of the member's own organization (owners and employees alike).
     supabase.from("payments").select("order_code, method, amount_jpy, status, created_at, receipt_number").order("created_at", { ascending: false }).limit(24),
   ]);
+  // Viewing granted by hand before sales open (migration 0015; missing column → not granted).
+  const granted = hasServiceRole
+    ? await createAdminClient()
+        .from("organizations")
+        .select("access_granted_at")
+        .eq("id", viewer.org.id)
+        .maybeSingle()
+        .then((r) => Boolean(!r.error && r.data?.access_granted_at))
+    : false;
   // Contracts are server-only rows; the organization's manager sees their own.
   const contracts =
     isOwner && hasServiceRole
@@ -97,6 +106,7 @@ async function loadLive(locale: string): Promise<LiveMember> {
       pending: pendingIds.has(p.id),
     })),
     invitations: (invitations ?? []).map((i) => ({ email: i.email, expires: i.expires_at })),
+    granted,
     plan: sub ? { status: sub.status as "active" | "cancelled", period: sub.period as "monthly" | "annual", end: sub.current_period_end as string, seats: sub.seats } : null,
     learning: {
       // Approximation until per-session logs exist: time watched on videos touched this month.

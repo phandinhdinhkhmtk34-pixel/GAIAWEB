@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import { createClient } from "./supabase/server";
 import { isSupabaseConfigured, siteUrl } from "./supabase/config";
+import { ADMIN_NOTIFY, sendEmail } from "./email";
 
 export type FormState = { error?: string; ok?: string; email?: string } | undefined;
 
@@ -74,6 +75,13 @@ export async function signUpAction(_: FormState, fd: FormData): Promise<FormStat
   if (error) return { error: errorKey(error) };
   // Supabase hides "already registered" by returning a user with no identities.
   if (data.user && data.user.identities?.length === 0) return { error: "alreadyRegistered" };
+  // Tell the site owner, who grants viewing by hand before sales open (Admin → 会員 → 視聴を許可).
+  await sendEmail(
+    ADMIN_NOTIFY,
+    `【GAIA】新しい会員登録: ${kind === "company" ? orgName : displayName}`,
+    [`${kind === "company" ? `${orgName}（${displayName}）` : displayName} <${email}> が会員登録しました。`, "視聴を許可する場合は、管理画面の「会員」から「視聴を許可」を押してください。"],
+    { href: `${siteUrl()}/ja/admin`, label: "管理画面を開く" },
+  );
   return { ok: "checkEmail", email };
 }
 
